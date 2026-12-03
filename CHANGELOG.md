@@ -7,6 +7,8 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Changed
 
 - **The tools live in the dagnodes organization.** The repository is
