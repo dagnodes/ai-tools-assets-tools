@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Sign release RPMs with the dag-node org signing key and export the matching public key. Runs INSIDE an EL container
+# Sign release RPMs with the dagnodes org signing key and export the matching public key. Runs INSIDE an EL container
 # (quay.io/rockylinux/rockylinux:9, with rpm-sign and gnupg2 installed); `release-steps.sh sign-rpm` beside this file
 # invokes it over the RPMs nFPM built, before the release is created, so every published package carries a header
-# signature an operator verifies with `rpm --import RPM-GPG-KEY-dag-node`.
+# signature an operator verifies with `rpm --import RPM-GPG-KEY-dagnodes-org`.
 #
 # Usage (rpm-sign + gnupg2 + rpm-build must be present in the container):
 #   ```bash
@@ -20,7 +20,7 @@
 # is built or published. It does not leave an artifact
 # behind.
 #
-# Environment (from the dag-node org CI secrets):
+# Environment (from the dagnodes org CI secrets):
 #   GPG_SIGNING_KEY         ASCII-armored private signing key           (required)
 #   GPG_SIGNING_PASSPHRASE  its passphrase                              (required; org key has one)
 #

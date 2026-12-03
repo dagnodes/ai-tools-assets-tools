@@ -8,8 +8,8 @@
 #
 # The set takes its maintainers and source from `publisher.conf`, version `0.1.0`, and the licence named (`MIT` by
 # default); the name is held to the name rules before a file is written -- the grammar, the reserved words, and the
-# publisher prefix (`<publisher>` or `<publisher>-<topic>`; `core` is dag-node's) -- so a set that would fail validation
-# is not created. set.conf holds the summary quoted in whichever quote character it does not carry, since the
+# publisher prefix (`<publisher>` or `<publisher>-<topic>`; `core` belongs to dagnodes) -- so a set that would fail
+# validation is not created. set.conf holds the summary quoted in whichever quote character it does not carry, since the
 # `KEY=value` grammar has no escape, and the README holds it as given; one carrying both, or empty, is refused. The
 # CHANGELOG and README name the set's package and plugin from the prefixes `asset_format` declares. `sync-manifests`
 # then writes the two plugin manifests and the marketplace entry. Standard library only.

@@ -16,7 +16,7 @@ the input, and what it accepted or ran.
 ## Release signing keys
 
 A release is published by `.github/workflows/release.yml` from a tag signed
-by a maintainer's personal key, and its archive is signed by the dag-node
+by a maintainer's personal key, and its archive is signed by the dagnodes
 package-signing key. Both keys are pinned in that file by the fingerprint
 of their primary key, so a tag or an archive signed by any other key fails
 the release step, and the job does not publish a release or an archive.
@@ -36,8 +36,8 @@ repository pins a release in `tools.pin` and moves it on purpose.
 Please report suspected vulnerabilities privately:
 
 * [GitHub private vulnerability
-  reporting](https://github.com/dag-node/ai-tools-assets-tools/security/advisories/new).
-* Alternatively, email **[tools@dagnode.com](mailto:tools@dagnode.com)**
+  reporting](https://github.com/dagnodes/ai-tools-assets-tools/security/advisories/new).
+* Alternatively, email **[tools@dagnodes.org](mailto:tools@dagnodes.org)**
   with the subject prefix `[SECURITY]`.
 
 Do not include vulnerability details in public issues or pull requests.

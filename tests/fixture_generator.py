@@ -462,7 +462,7 @@ DYNAMIC_INJECTION_FIXTURES: List[Tuple[str, str, str, Union[str, None], Mutation
     ("pass", "acme.dynamic-injection-declared-unused", "", "yes", declare_dynamic),
 ]
 
-PASS_FIXTURES: List[Tuple[str, str, str]] = [("acme", "acme", "acme"), ("core", "dag-node", "core")]
+PASS_FIXTURES: List[Tuple[str, str, str]] = [("acme", "acme", "acme"), ("core", "dagnodes", "core")]
 NAMED_SET_FIXTURES: List[Tuple[str, str, str, str]] = [
     # (fixture name, rule, publisher, set name): rules on the set name need a set named for them.
     ("name.reserved-word", "name.reserved-word", "openai-tools", "openai-tools"),

@@ -27,9 +27,9 @@ NAME_MAX_LENGTH = 64
 PORTABLE_FILE_NAME_PATTERN = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._-]*")
 PORTABLE_FILE_NAME_MAX_BYTES = 255
 CLAUDE_RESERVED_WORDS: Tuple[str, ...] = ("anthropic", "claude")
-UPSTREAM_PUBLISHER = "dag-node"
+UPSTREAM_PUBLISHER = "dagnodes"
 # A contact at this domain is UPSTREAM_PUBLISHER's; another publisher's release does not keep one.
-UPSTREAM_DOMAIN = "dagnode.com"
+UPSTREAM_DOMAIN = "dagnodes.org"
 UPSTREAM_SET = "core"
 BASE_SET = "ai-tools"
 UPSTREAM_ASSET_PREFIX = "ai-tools-"
@@ -39,7 +39,7 @@ PLUGIN_NAME_PREFIX = "ai-tools-assets-"
 # alone.
 PACKAGE_NAME_PREFIX = "ai-tools-assets-sets-"
 MARKETPLACE_NAME_SUFFIX = "-ai-tools-assets"
-# The publisher template (dag-node/ai-tools-assets-template): the placeholder its identity keys hold until
+# The publisher template (dagnodes/ai-tools-assets-template): the placeholder its identity keys hold until
 # `new-publisher` writes a copy's own, and the `REUSE.toml` package name a copy that skipped the command still carries.
 TEMPLATE_PLACEHOLDER = "change-me"
 # The placeholder bounded by a character outside a-z and 0-9, so `change-me-example` and `change-me@example.com` hold it
@@ -292,7 +292,7 @@ RULES: Dict[str, str] = {
     "name.grammar": "a name is 1 to 64 characters of `a-z`, `0-9` and single hyphens, starting and ending with a letter or digit",
     "name.reserved-claude": "a name does not contain `anthropic` or `claude`",
     "name.reserved-word": "a set name does not start with a word from `reserved-words.txt`",
-    "name.publisher": "a set is named `<publisher>` or `<publisher>-<topic>`; `core` belongs to dag-node",
+    "name.publisher": "a set is named `<publisher>` or `<publisher>-<topic>`; `core` belongs to dagnodes",
     "name.asset-prefix": "an authored asset of `core` is named `ai-tools-<name>`; one of another set `<set>-<name>`",
     "name.frontmatter": "the frontmatter `name` equals the directory or file-stem name",
     "name.collision": "a skill and a subagent do not share a name",

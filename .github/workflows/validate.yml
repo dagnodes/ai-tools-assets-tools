@@ -4,14 +4,14 @@
 #
 #   jobs:
 #     ai-tools-assets:
-#       uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@v1
+#       uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@v1
 #       with:
 #         license-exceptions: ''          # space-separated GLOB=ID pairs check-licenses accepts
 #         enforce-signoff: false          # true once the repository requires a DCO sign-off on every commit
 #         tools-repository: ''            # a fork of this repository the tools are checked out from, as <owner>/<repo>
 #
 # The status check a ruleset requires on main is `validate` in this repository and `<caller job> / validate` in
-# a caller. The calling job is named for the calling repository, as in the example for dag-node/ai-tools-assets, whose
+# a caller. The calling job is named for the calling repository, as in the example for dagnodes/ai-tools-assets, whose
 # check is `ai-tools-assets / validate`, the exact context that repository's ruleset requires.
 #
 # The tests job runs the caller's Python suites, tests/ at the root and each sets/*/skills/*/tests, where one holds
@@ -23,7 +23,7 @@
 # workflow file -- job.workflow_repository, job.workflow_sha and job.workflow_file_path, which name the reusable
 # workflow's own file in a called job where the github.* context names the caller's -- so a caller pinned at a tag runs
 # that tag's tools and a caller's own tree is never the tools. The resolve step refuses a repository other than
-# dag-node/ai-tools-assets-tools unless the caller names its fork in tools-repository, and a file path other than
+# dagnodes/ai-tools-assets-tools unless the caller names its fork in tools-repository, and a file path other than
 # .github/workflows/validate.yml, so a copy of this file in another repository does not become the tools source. The
 # input widens nothing: the caller's `uses:` line already chose the repository whose code runs in its job. The
 # job.* fields are absent on GitHub Enterprise Server, where the step stops before the checkout: a publisher on GHES
@@ -52,7 +52,7 @@ on:
         required: false
         default: false
       tools-repository:
-        description: the fork of dag-node/ai-tools-assets-tools this workflow is called from, as <owner>/<repo>; the tools are checked out from it
+        description: the fork of dagnodes/ai-tools-assets-tools this workflow is called from, as <owner>/<repo>; the tools are checked out from it
         type: string
         required: false
         default: ''
@@ -93,7 +93,7 @@ jobs:
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           WORKFLOW_SHA: ${{ job.workflow_sha }}
           WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
-          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dag-node/ai-tools-assets-tools' }}
+          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dagnodes/ai-tools-assets-tools' }}
         run: |
           if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ] || [ -z "$WORKFLOW_FILE_PATH" ]; then
             echo "job.workflow_repository, job.workflow_sha or job.workflow_file_path is empty (GitHub Enterprise Server does not define them); the tools cannot be checked out at a known commit. Run them from a local pin instead" >&2
@@ -194,7 +194,7 @@ jobs:
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           WORKFLOW_SHA: ${{ job.workflow_sha }}
           WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
-          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dag-node/ai-tools-assets-tools' }}
+          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dagnodes/ai-tools-assets-tools' }}
         run: |
           if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ] || [ -z "$WORKFLOW_FILE_PATH" ]; then
             echo "job.workflow_repository, job.workflow_sha or job.workflow_file_path is empty (GitHub Enterprise Server does not define them); the tools cannot be checked out at a known commit. Run them from a local pin instead" >&2
