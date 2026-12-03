@@ -22,6 +22,11 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   `contents: write` on. A caller that passes its own fingerprint keeps it.
   Releases up to 1.6.0 keep the previous key's signatures and stay on GitHub;
   `pkgs.dagnodes.org` serves the releases the DagNodes key signed.
+- **Rocky 9.9, Rocky 10.3 and current Fedora 44 images.** A release signs
+  its RPMs in the Rocky 9.9 image and verifies each RPM in the image quay.io
+  serves for `rockylinux:9` and `rockylinux:10`, and
+  registry.fedoraproject.org for `fedora:44`, on 2026-12-03. The pins before
+  named Rocky 9.8, Rocky 10.2 and the Fedora 44 image of 2026-10-13.
 
 ## [1.6.0] - 2026-10-17
 
