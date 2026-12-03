@@ -7,9 +7,9 @@ a set, and the reusable workflows a publisher's CI calls.**
 
 A set is a collection of skills and subagents a publisher keeps
 under `sets/<set>/` in a repository such
-as [ai-tools-assets](https://github.com/dag-node/ai-tools-assets), installable
+as [ai-tools-assets](https://github.com/dagnodes/ai-tools-assets), installable
 as a Claude Code or Codex plugin as committed, and packaged for [Agent Tools
-Restricted](https://github.com/dag-node/tools-agent-tools-restricted)
+Restricted](https://github.com/dagnodes/tools-agent-tools-restricted)
 (`ai-tools-base`), which links an asset only when its root-owned enable list
 names it. This repository holds what every such repository shares: the format
 a set follows, the validator that applies it, the scaffolding and build
@@ -47,7 +47,7 @@ tag or by a full commit id:
 ```yaml
 jobs:
   validate:
-    uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@v1
+    uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@v1
 ```
 
 The same checks run from a checkout, against the repository of the current

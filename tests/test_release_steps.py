@@ -326,14 +326,14 @@ OLD_PIN = "49eddc1f67e23cf6a7b02e82936e7bb03eb10609"
 
 
 def caller_workflows(validate_ref=OLD_PIN, release_ref=OLD_PIN, comment="v1.2.0") -> dict:
-    """A publisher's two workflow files, each calling a workflow of the tools at a ref, as dag-node/ai-tools-assets does."""
+    """A publisher's two workflow files, each calling a workflow of the tools at a ref, as dagnodes/ai-tools-assets does."""
     suffix = f" # {comment}" if comment else ""
     return {
         "validate.yml": ("name: validate\non:\n  pull_request:\njobs:\n  ai-tools-assets:\n"
-                         f"    uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@{validate_ref}{suffix}\n"
+                         f"    uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@{validate_ref}{suffix}\n"
                          "    with:\n      enforce-signoff: true\n"),
         "release.yml": ("name: release\non:\n  push:\n    tags: ['*/v*']\njobs:\n  ai-tools-assets:\n"
-                        f"    uses: dag-node/ai-tools-assets-tools/.github/workflows/set-release.yml@{release_ref}{suffix}\n"
+                        f"    uses: dagnodes/ai-tools-assets-tools/.github/workflows/set-release.yml@{release_ref}{suffix}\n"
                         "    secrets: inherit\n"),
     }
 
@@ -360,7 +360,7 @@ class CheckImagesInACaller(CheckImages):
         self.answer_pinned(*IMAGES)
         status, stdout, stderr = self.check()
         self.assertEqual(status, 0, stderr)
-        self.assertIn(f"release-steps: ok: the 2 `uses:` lines naming dag-node/ai-tools-assets-tools pin @{OLD_PIN}",
+        self.assertIn(f"release-steps: ok: the 2 `uses:` lines naming dagnodes/ai-tools-assets-tools pin @{OLD_PIN}",
                       stdout)
 
     def test_pins_on_two_refs_are_refused_before_the_registry_is_asked(self):
@@ -374,12 +374,12 @@ class CheckImagesInACaller(CheckImages):
     def test_a_pin_in_another_form_is_refused(self):
         files = caller_workflows()
         files["release.yml"] = files["release.yml"].replace(
-            "uses: dag-node/ai-tools-assets-tools/", "uses: 'Dag-Node/ai-tools-assets-tools/").replace(" # v1.2.0", "'")
+            "uses: dagnodes/ai-tools-assets-tools/", "uses: 'DagNodes/ai-tools-assets-tools/").replace(" # v1.2.0", "'")
         self.write_caller(files)
         status, _, stderr = self.check()
         self.assertEqual(status, 1)
-        self.assertIn(".github/workflows/release.yml:7 names a workflow of dag-node/ai-tools-assets-tools in a form other"
-                      " than `uses: dag-node/ai-tools-assets-tools/.github/workflows/<file>@<ref> # <comment>`", stderr)
+        self.assertIn(".github/workflows/release.yml:7 names a workflow of dagnodes/ai-tools-assets-tools in a form other"
+                      " than `uses: dagnodes/ai-tools-assets-tools/.github/workflows/<file>@<ref> # <comment>`", stderr)
 
     def test_a_caller_without_set_release_says_so_and_passes(self):
         self.write_caller({"validate.yml": caller_workflows()["validate.yml"]})
@@ -396,7 +396,7 @@ class CheckImagesInACaller(CheckImages):
         })
         status, _, stderr = self.check()
         self.assertEqual(status, 1)
-        self.assertIn("dag-node/ai-tools-assets-tools's develop may already carry the refresh: in its checkout,"
+        self.assertIn("dagnodes/ai-tools-assets-tools's develop may already carry the refresh: in its checkout,"
                       " `git log origin/develop -- packaging/release-steps.sh`; then"
                       " `bash <ai-tools-assets-tools>/packaging/release-steps.sh repin-tools --id <id> <sha>` here",
                       stderr)
@@ -409,10 +409,10 @@ class CheckImagesInACaller(CheckImages):
         self.assertIn("no pins to compare", stdout)
 
 
-TOOLS_URL = "https://github.com/dag-node/ai-tools-assets-tools.git"
-CALLER_URL = "https://github.com/dag-node/ai-tools-assets.git"
-TOOLS_SLUG = "dag-node/ai-tools-assets-tools"
-CALLER_SLUG = "dag-node/ai-tools-assets"
+TOOLS_URL = "https://github.com/dagnodes/ai-tools-assets-tools.git"
+CALLER_URL = "https://github.com/dagnodes/ai-tools-assets.git"
+TOOLS_SLUG = "dagnodes/ai-tools-assets-tools"
+CALLER_SLUG = "dagnodes/ai-tools-assets"
 CHANGELOG = """# Changelog
 
 ## [Unreleased]
@@ -426,7 +426,7 @@ CHANGELOG = """# Changelog
 REFRESH_ID = "ATR-261103a"
 REFRESH_BRANCH = f"build/{REFRESH_ID}-fc44-digest"
 REFRESH_TITLE = "build(packaging): pin the Fedora 44 image quay.io serves"
-PULL_REQUEST_URL = "https://github.com/dag-node/ai-tools-assets-tools/pull/31"
+PULL_REQUEST_URL = "https://github.com/dagnodes/ai-tools-assets-tools/pull/31"
 
 
 def today() -> str:
@@ -1007,7 +1007,7 @@ class RefreshImages(ChangeCase):
 
 REFRESH_DATE = "2026-11-03"
 CALLER_BRANCH = f"ci/{REFRESH_ID}-tools-fc44-digest"
-CALLER_PULL_REQUEST_URL = "https://github.com/dag-node/ai-tools-assets/pull/40"
+CALLER_PULL_REQUEST_URL = "https://github.com/dagnodes/ai-tools-assets/pull/40"
 RELEASE_CHANGELOG = CHANGELOG.replace("## [Unreleased]\n", """## [Unreleased]
 
 ## [1.3.0] - 2026-11-20
@@ -1091,16 +1091,16 @@ class RepinTools(RepinCase):
         status, stdout, stderr = self.repin(sha)
         self.assertEqual(status, 0, stderr)
         comment = f"# develop {REFRESH_DATE}, fc44 digest, ai-tools-assets-tools#31"
-        self.assertIn(f"    uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@{sha} {comment}\n",
+        self.assertIn(f"    uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@{sha} {comment}\n",
                       self.caller_file(CALLER_BRANCH, "validate.yml"))
-        self.assertIn(f"    uses: dag-node/ai-tools-assets-tools/.github/workflows/set-release.yml@{sha} {comment}\n",
+        self.assertIn(f"    uses: dagnodes/ai-tools-assets-tools/.github/workflows/set-release.yml@{sha} {comment}\n",
                       self.caller_file(CALLER_BRANCH, "release.yml"))
         message = self.git(self.caller, "log", "-1", "--format=%B", CALLER_BRANCH)
         title = "ci: call the ai-tools-assets-tools commit that pins the Fedora 44 image"
         body = (f"The release and validate workflows called the v1.2.0 commit, whose release steps pin a Fedora 44"
                 f" image digest quay.io no longer serves, so `check-images` failed every pull request here with"
                 f" `manifest unknown`. They now call the ai-tools-assets-tools `develop` commit `{sha[:7]}`"
-                f" (dag-node/ai-tools-assets-tools#31), which pins the digest `quay.io/fedora/fedora:44` resolves to"
+                f" (dagnodes/ai-tools-assets-tools#31), which pins the digest `quay.io/fedora/fedora:44` resolves to"
                 f" on {REFRESH_DATE}.\n\nNot a release of the tools: the next tools release carries the digest, and"
                 " the next re-pin here names that release.")
         self.assertTrue(message.startswith(f"{title}\n\n"), message)
@@ -1495,7 +1495,7 @@ class RepinTools(RepinCase):
         self.assertIn(f"release-steps: ok: origin/{CALLER_BRANCH} = {tip[:7]}, pushed before", stdout)
         self.assertEqual(len(self.pull_request_creations()), 2)
 
-    REDIRECT_WARNING = "warning: redirecting to https://github.com/dag-node/ai-tools-assets.git/\n"
+    REDIRECT_WARNING = "warning: redirecting to https://github.com/dagnodes/ai-tools-assets.git/\n"
 
     def test_a_warning_beside_the_branch_read_is_not_a_branch_on_origin(self):
         """git prints a redirect warning on stderr beside a successful `ls-remote`; merged into the answer, it read as
@@ -1646,7 +1646,7 @@ class RepinTools(RepinCase):
         self.answer_caller_pull_request()
         status, stdout, stderr = self.repin(sha, "--pr", "31", "--dry-run")
         self.assertEqual(status, 0, stderr)
-        self.assertIn(f"+    uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@{sha}", stdout)
+        self.assertIn(f"+    uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@{sha}", stdout)
         self.assertIn("\nci: call the ai-tools-assets-tools commit that pins the Fedora 44 image\n", stdout)
         self.assertEqual(self.git(self.caller, "branch", "--list", "ci/*"), "")
         self.assertEqual(self.pull_request_creations(), [])
@@ -1678,7 +1678,7 @@ class RepinTools(RepinCase):
         self.git(self.caller, "push", "--quiet", "origin", "develop")
         status, _, stderr = self.repin("abc1234")
         self.assertEqual(status, 1)
-        self.assertIn("no `uses: dag-node/ai-tools-assets-tools/.github/workflows/…` line under .github/workflows/;"
+        self.assertIn("no `uses: dagnodes/ai-tools-assets-tools/.github/workflows/…` line under .github/workflows/;"
                       " nothing to re-pin", stderr)
 
     def test_a_prerelease_tag_is_refused(self):
@@ -2197,7 +2197,7 @@ class RepinToolsToARelease(RepinCase):
     def test_a_release_is_pinned_with_its_changelog_headlines(self):
         sha = self.release(self.primary)
         self.answer("gh", ["release", "view", "v1.3.0"], stdout="false false\n")
-        self.answer("gh", ["api"], stdout="success https://github.com/dag-node/ai-tools-assets-tools/actions/runs/7\n")
+        self.answer("gh", ["api"], stdout="success https://github.com/dagnodes/ai-tools-assets-tools/actions/runs/7\n")
         self.answer_caller_pull_request()
         status, stdout, stderr = self.repin("v1.3.0")
         self.assertEqual(status, 0, stderr)
@@ -2215,7 +2215,7 @@ class RepinToolsToARelease(RepinCase):
         """The tag check's scratch keyring holds public keys alone; the commit after it reaches the caller's."""
         self.release(self.primary)
         self.answer("gh", ["release", "view", "v1.3.0"], stdout="false false\n")
-        self.answer("gh", ["api"], stdout="success https://github.com/dag-node/ai-tools-assets-tools/actions/runs/7\n")
+        self.answer("gh", ["api"], stdout="success https://github.com/dagnodes/ai-tools-assets-tools/actions/runs/7\n")
         self.answer_caller_pull_request()
         self.git(self.caller, "config", "commit.gpgsign", "true")
         self.git(self.caller, "config", "user.signingkey", self.primary)
@@ -2235,11 +2235,11 @@ class RepinToolsToARelease(RepinCase):
     def test_a_release_run_that_failed_is_refused(self):
         self.release(self.primary)
         self.answer("gh", ["release", "view", "v1.3.0"], stdout="false false\n")
-        self.answer("gh", ["api"], stdout="failure https://github.com/dag-node/ai-tools-assets-tools/actions/runs/7\n")
+        self.answer("gh", ["api"], stdout="failure https://github.com/dagnodes/ai-tools-assets-tools/actions/runs/7\n")
         status, _, stderr = self.repin("v1.3.0")
         self.assertEqual(status, 1)
         self.assertIn("the release run for v1.3.0 concluded failure"
-                      " (https://github.com/dag-node/ai-tools-assets-tools/actions/runs/7); fix or re-run it before"
+                      " (https://github.com/dagnodes/ai-tools-assets-tools/actions/runs/7); fix or re-run it before"
                       " re-pinning", stderr)
 
     def test_a_changelog_that_names_another_version_is_refused(self):
@@ -2276,7 +2276,7 @@ class CheckVersion(ReleaseStepsCase):
 
     def setUp(self):
         super().setUp()
-        self.checkout = self.make_repository("tools", "https://github.com/dag-node/ai-tools-assets-tools.git",
+        self.checkout = self.make_repository("tools", "https://github.com/dagnodes/ai-tools-assets-tools.git",
                                              {"CHANGELOG.md": release_changelog("1.5.0")})
         self.first = self.git(self.checkout, "rev-parse", "HEAD")
         self.tag("v1.5.0", self.first)

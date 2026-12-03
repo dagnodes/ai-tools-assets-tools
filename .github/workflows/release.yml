@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Releases this repository's tooling for a tag v<semver>: verifies the tag's signature against the maintainer's pinned
 # key, runs the suite at the Python floor inside the pinned EL9 image, writes the source archive with its SHA-256 and a detached signature by the org package-signing
-# key, builds the RPM ai-tools-assets-tools from that archive once for each distribution rpm.dagnode.com serves, signs
+# key, builds the RPM ai-tools-assets-tools from that archive once for each distribution pkgs.dagnodes.org serves, signs
 # the RPMs inside an EL9 container and verifies each in its own distribution, creates the GitHub release with
-# the archive, its .sha256 and .asc and the RPMs, and asks dag-node/rpm to publish the RPMs at rpm.dagnode.com.
+# the archive, its .sha256 and .asc and the RPMs, and asks dagnodes/pkgs to publish the RPMs at pkgs.dagnodes.org.
 # A prerelease tag (v1.1.0-rc.1) creates a prerelease and does not dispatch.
 # A consumer (ai-tools-base's CI, a publisher's tools.pin) pins the tag and verifies the archive against the org key's
-# primary, 67F42DC18BF764B42D82F14256D2F802CF9832E4; a host installs the RPM from rpm.dagnode.com.
+# primary, DA96EBDF01A6A635B1B4C28E4979D56134061DC2; a host installs the RPM from pkgs.dagnodes.org.
 #
 # Each step runs packaging/release-steps.sh, the same steps set-release.yml runs for a publisher's set; that file
 # states each step's checks and how the key material is held. The release job alone declares `environment: release`,
@@ -33,7 +33,7 @@ env:
   PYTHONDONTWRITEBYTECODE: '1'
   TAG_SIGNER_PRIMARY_FINGERPRINTS: 225DFF22D0221D3DD68CCEFFFABAF500E7D90733
   TAG_SIGNER_KEY_URL: https://github.com/p4nda.gpg
-  ARTIFACT_SIGNER_PRIMARY_FINGERPRINT: 67F42DC18BF764B42D82F14256D2F802CF9832E4
+  ARTIFACT_SIGNER_PRIMARY_FINGERPRINT: DA96EBDF01A6A635B1B4C28E4979D56134061DC2
 
 jobs:
   release:
@@ -93,7 +93,7 @@ jobs:
           (cd dist && sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
-      - name: The signing key is the pinned artifact signer, the dispatch token reads dag-node/rpm, and every image is pulled
+      - name: The signing key is the pinned artifact signer, the dispatch token reads dagnodes/pkgs, and every image is pulled
         env:
           GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
           GPG_SIGNING_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSPHRASE }}
@@ -132,10 +132,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash packaging/release-steps.sh create-release "$TAG" \
-            "Tooling release $TAG. Verify the archive with its .asc and the RPM with rpmkeys -K against the dag-node package-signing key, primary $ARTIFACT_SIGNER_PRIMARY_FINGERPRINT." \
+            "Tooling release $TAG. Verify the archive with its .asc and the RPM with rpmkeys -K against the dagnodes package-signing key, primary $ARTIFACT_SIGNER_PRIMARY_FINGERPRINT." \
             "$ARCHIVE" "$ARCHIVE.sha256" "$ARCHIVE.asc" dist/rpm/*.rpm
 
-      - name: Notify dag-node/rpm to publish the RPMs
+      - name: Notify dagnodes/pkgs to publish the RPMs
         if: env.DISPATCH_RPM == 'true'
         env:
           RPM_REPO_DISPATCH_TOKEN: ${{ secrets.RPM_REPO_DISPATCH_TOKEN }}

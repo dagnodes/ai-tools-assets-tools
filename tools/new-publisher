@@ -9,7 +9,7 @@
 #     [--tag-signer FINGERPRINT]... [--tag-signer-key-url URL] [--artifact-signer FINGERPRINT] [--description TEXT]
 # ```
 #
-# The copy is dag-node/ai-tools-assets-template as generated: `publisher.conf` holds the placeholder `change-me`,
+# The copy is dagnodes/ai-tools-assets-template as generated: `publisher.conf` holds the placeholder `change-me`,
 # `sets/` holds `change-me-example` alone, and each file the command rewrites carries the template line it replaces
 # (the workflows' job key `ai-tools-assets-template:` and `MIT-0` header, the release signer inputs, the licence's
 # holder line, `REUSE.toml`'s package lines and annotation), matched as text. Every input and every one of those files
@@ -58,7 +58,7 @@ TEMPLATE_SIGNER_LINES = {
 }
 TEMPLATE_REUSE_LINES = (
     f'SPDX-PackageName = "{fmt.TEMPLATE_PACKAGE_NAME}"',
-    f'SPDX-PackageDownloadLocation = "https://github.com/dag-node/{fmt.TEMPLATE_PACKAGE_NAME}"',
+    f'SPDX-PackageDownloadLocation = "https://github.com/dagnodes/{fmt.TEMPLATE_PACKAGE_NAME}"',
     f'SPDX-License-Identifier = "{TEMPLATE_LICENSE}"',
 )
 # REUSE-IgnoreEnd
@@ -164,10 +164,10 @@ python3 ../ai-tools-assets-tools/tools/new-asset {set} skill {set}-<name> --desc
 python3 ../ai-tools-assets-tools/tools/validate
 ```
 
-The [tools](https://github.com/dag-node/ai-tools-assets-tools/blob/main/tools/README.md)
+The [tools](https://github.com/dagnodes/ai-tools-assets-tools/blob/main/tools/README.md)
 describe each command, and a set release follows the
-[release page](https://github.com/dag-node/ai-tools-assets/blob/main/docs/development/release.md)
-of dag-node/ai-tools-assets.
+[release page](https://github.com/dagnodes/ai-tools-assets/blob/main/docs/development/release.md)
+of dagnodes/ai-tools-assets.
 
 ## Licence
 
@@ -465,7 +465,7 @@ class Initialization:
                                          ("artifact-signer-fingerprint", self.args.artifact_signer)) if not given]
         if left:
             print(f"new-publisher: next, set the release signers in {RELEASE_WORKFLOW} ({', '.join(left)} left at {fmt.TEMPLATE_PLACEHOLDER})")
-        print(f"new-publisher: next, apply the settings a copy does not inherit, listed in https://github.com/dag-node/{fmt.TEMPLATE_PACKAGE_NAME}#readme")
+        print(f"new-publisher: next, apply the settings a copy does not inherit, listed in https://github.com/dagnodes/{fmt.TEMPLATE_PACKAGE_NAME}#readme")
 
 
 def main() -> int:
