@@ -9,7 +9,7 @@
 # ```
 #
 # `--dist` is the dist tag of one served distribution (el9, fc44), and the package's Release is `1.<dist>`:
-# dag-node/rpm places a package into the tree its file name's dist tag names and skips a package without one, so
+# dagnodes/pkgs places a package into the tree its file name's dist tag names and skips a package without one, so
 # release-steps.sh build-rpm renders one configuration per distribution it lists.
 #
 # The release workflow runs it after tools/build-set has validated and staged the set, so the values come from the

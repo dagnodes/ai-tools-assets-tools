@@ -5,10 +5,10 @@
 
 version = 1
 SPDX-PackageName = "ai-tools-assets-tools"
-SPDX-PackageDownloadLocation = "https://github.com/dag-node/ai-tools-assets-tools"
+SPDX-PackageDownloadLocation = "https://github.com/dagnodes/ai-tools-assets-tools"
 
 [[annotations]]
 path = "**"
 precedence = "closest"
-SPDX-FileCopyrightText = "2026 Ondřej Nedomlel <tools@dagnode.com>"
+SPDX-FileCopyrightText = "2026 Ondřej Nedomlel <tools@dagnodes.org>"
 SPDX-License-Identifier = "MIT"

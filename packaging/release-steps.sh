@@ -37,7 +37,7 @@
 # check-images asks each image's registry for the manifest at its pinned digest with `skopeo inspect --raw`, which does
 # not pull a layer, and prints one line per image. A digest the registry reports unknown fails with the digest the tag
 # names now, and a registry it could not read fails without naming one; a reference without a digest is refused. Run in
-# a caller's checkout, it first requires every `uses:` line naming a workflow of dag-node/ai-tools-assets-tools to carry
+# a caller's checkout, it first requires every `uses:` line naming a workflow of dagnodes/ai-tools-assets-tools to carry
 # one `@<ref>`, a textual check, and a failed image adds that the tools' develop may already carry the refresh. It does
 # not read a secret, so it runs on a pull request from a fork.
 #
@@ -87,8 +87,8 @@
 #
 # build-rpm runs nFPM at NFPM_VERSION and NFPM_TARBALL_SHA256, downloaded and checked before it runs, and builds one
 # RPM without a signature per distribution DIST_IMAGES lists, each from the configuration render-nfpm.py writes for
-# that dist tag; dag-node/rpm places a package by the dist tag in its file name, so a distribution rpm.dagnode.com
-# serves is added to DIST_IMAGES and to dag-node/rpm's served trees together. SOURCE_DATE_EPOCH fixes the header's
+# that dist tag; dagnodes/pkgs places a package by the dist tag in its file name, so a distribution pkgs.dagnodes.org
+# serves is added to DIST_IMAGES and to dagnodes/pkgs's served trees together. SOURCE_DATE_EPOCH fixes the header's
 # timestamps and those of a `dir` or `file` entry, while a file under a `tree` entry keeps its staged mtime, which
 # the calling workflow sets to SOURCE_DATE_EPOCH. sign-rpm installs rpm-sign and gnupg2 in an EL9 container (the oldest
 # rpm the RPMs install with) that does not receive the secrets, so no package scriptlet runs while the key is present,
@@ -124,9 +124,9 @@ NFPM_TARBALL_SHA256=0660ca602b2d2d2ae4781a06c692b3eeb9d437ffea05b831d76e41f4a318
 # the same digests and keeps them. Where a registry retires a pinned digest, refresh-images rewrites the line
 # to the digest the tag resolves to, as a commit on develop that each caller pins with repin-tools, and the next release
 # carries it.
-EL9_IMAGE=quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f # resolved 2026-10-08
-EL10_IMAGE=quay.io/rockylinux/rockylinux:10@sha256:827d37bc128288ccf160ee318bb3cb92d591164cb217e92f8bc61e3982ae1834 # resolved 2026-10-08
-FC44_IMAGE=registry.fedoraproject.org/fedora:44@sha256:959833699a2fb5da1bc70b4db659ab229252c2ba1ed8e2fa29d4b30a704c0f63 # resolved 2026-10-13
+EL9_IMAGE=quay.io/rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4 # resolved 2026-12-03
+EL10_IMAGE=quay.io/rockylinux/rockylinux:10@sha256:d24beedc58f79b9e0e9289fedaa4fcbcbe692b1438883a86f177fd7c51053ca8 # resolved 2026-12-03
+FC44_IMAGE=registry.fedoraproject.org/fedora:44@sha256:d317f1db22b7782036867979e7333f58c81d46a3d9a5ca8e07812118b3373709 # resolved 2026-12-03
 # The distributions an RPM is built for, by dist tag, each with the image its signature is verified in.
 declare -A DIST_IMAGES=([el9]="$EL9_IMAGE" [el10]="$EL10_IMAGE" [fc44]="$FC44_IMAGE")
 # The name each distribution takes in the commit, the pull request and the changelog entry of a digest refresh.
@@ -151,7 +151,7 @@ _RELEASE_STEPS__SERVED_DIGEST=""
 _RELEASE_STEPS__BRANCH_DATE=""
 _RELEASE_STEPS__ANSWER=""
 # The repository whose workflows a caller pins, and each `uses:` line of a caller that names one, by position.
-_RELEASE_STEPS__TOOLS_REPOSITORY=dag-node/ai-tools-assets-tools
+_RELEASE_STEPS__TOOLS_REPOSITORY=dagnodes/ai-tools-assets-tools
 _RELEASE_STEPS__CALLER_FILES=()
 _RELEASE_STEPS__CALLER_LINE_NUMBERS=()
 _RELEASE_STEPS__CALLER_PREFIXES=()
@@ -259,7 +259,7 @@ _release_steps__format_env_hint() {
     case "$1" in
         GPG_SIGNING_KEY) echo "the signing-subkey export, a secret of the release environment: gh secret set GPG_SIGNING_KEY --env release < signing-subkey.asc" ;;
         GPG_SIGNING_PASSPHRASE) echo "the signing subkey's passphrase, a secret of the release environment: gh secret set GPG_SIGNING_PASSPHRASE --env release" ;;
-        RPM_REPO_DISPATCH_TOKEN) echo "a fine-grained token with contents: write on dag-node/rpm, a secret of the release environment: gh secret set RPM_REPO_DISPATCH_TOKEN --env release" ;;
+        RPM_REPO_DISPATCH_TOKEN) echo "a fine-grained token with contents: write on dagnodes/pkgs, a secret of the release environment: gh secret set RPM_REPO_DISPATCH_TOKEN --env release" ;;
         *) echo "set by the workflow" ;;
     esac
 }
@@ -443,8 +443,8 @@ _release_steps__run_preflight() {
         || _release_steps__die "GPG_SIGNING_KEY is key $signing_primary, not the pinned artifact signer $ARTIFACT_SIGNER_PRIMARY_FINGERPRINT; a different primary is a different key, not a rotation"
     if [[ "${DISPATCH_RPM:-false}" == true ]]; then
         _release_steps__require_env RPM_REPO_DISPATCH_TOKEN
-        response="$(GH_TOKEN="$RPM_REPO_DISPATCH_TOKEN" gh api repos/dag-node/rpm --jq .full_name 2>&1)" \
-            || _release_steps__die "RPM_REPO_DISPATCH_TOKEN cannot read dag-node/rpm: $response"
+        response="$(GH_TOKEN="$RPM_REPO_DISPATCH_TOKEN" gh api repos/dagnodes/pkgs --jq .full_name 2>&1)" \
+            || _release_steps__die "RPM_REPO_DISPATCH_TOKEN cannot read dagnodes/pkgs: $response"
         echo "the dispatch token reads $response"
     fi
     # Every image is pulled before sign-files makes the first signature, and sign-rpm runs these copies alone.
@@ -898,19 +898,19 @@ _release_steps__dispatch() {
     [[ "$#" -eq 1 ]] || _release_steps__die "usage: dispatch <tag>"
     local tag="$1" attempts=5 attempt
     _release_steps__require_env RPM_REPO_DISPATCH_TOKEN GITHUB_REPOSITORY
-    # preflight read dag-node/rpm with this token, so a failure here is transient and is retried with a backoff.
+    # preflight read dagnodes/pkgs with this token, so a failure here is transient and is retried with a backoff.
     for attempt in $(seq 1 "$attempts"); do
         # -f sends each value as the string it is; -F would read a value starting with @ as a file name.
-        if GH_TOKEN="$RPM_REPO_DISPATCH_TOKEN" gh api repos/dag-node/rpm/dispatches \
+        if GH_TOKEN="$RPM_REPO_DISPATCH_TOKEN" gh api repos/dagnodes/pkgs/dispatches \
                 -f event_type=publish-rpm \
                 -f "client_payload[project]=$GITHUB_REPOSITORY" \
                 -f "client_payload[tag]=$tag"; then
-            echo "dispatched publish-rpm for $GITHUB_REPOSITORY $tag to dag-node/rpm"
+            echo "dispatched publish-rpm for $GITHUB_REPOSITORY $tag to dagnodes/pkgs"
             return 0
         fi
         [[ "$attempt" -lt "$attempts" ]] && sleep $((attempt * 10))
     done
-    _release_steps__die "the dispatch to dag-node/rpm failed after $attempts attempts; the release exists, and re-running this step dispatches again"
+    _release_steps__die "the dispatch to dagnodes/pkgs failed after $attempts attempts; the release exists, and re-running this step dispatches again"
 }
 
 # The digest refresh. refresh-images (in a checkout of the tools) and repin-tools (in a caller's checkout, run from
@@ -966,9 +966,9 @@ caller's checkout first, so a caller that is not ready refuses the refresh befor
 
 repin-tools, in a caller's checkout on a clean develop equal to origin/develop, run from the tools' tree
 (bash ../ai-tools-assets-tools/packaging/release-steps.sh repin-tools ...): rewrites every `uses:` line naming a
-workflow of dag-node/ai-tools-assets-tools to one commit and opens the pull request into develop. A caller holds
-develop because it follows the branch model of dag-node/ai-tools-assets: pull requests into develop, releases on main
-(https://github.com/dag-node/ai-tools-assets/blob/main/docs/development/release.md).
+workflow of dagnodes/ai-tools-assets-tools to one commit and opens the pull request into develop. A caller holds
+develop because it follows the branch model of dagnodes/ai-tools-assets: pull requests into develop, releases on main
+(https://github.com/dagnodes/ai-tools-assets/blob/main/docs/development/release.md).
   <sha>     a digest refresh merged into the tools' develop, pinned until the next tools release; refused unless it
             changes image pin lines and CHANGELOG.md alone. --pr names its pull request where GitHub does not.
   <vX.Y.Z>  a tools release: a tag signed by a key the tools' release.yml pins, with a release whose run passed.

@@ -7,6 +7,29 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
+### Changed
+
+- **The tools live in the dagnodes organization.** The repository is
+  `dagnodes/ai-tools-assets-tools`, and a caller's `uses:` lines name it, as
+  `dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@v1`: GitHub
+  redirects a clone of the previous path and does not redirect a workflow
+  call. The upstream publisher is `dagnodes`, so `core` belongs to it, and
+  `check-publisher` refuses another publisher's contact at `dagnodes.org`.
+- **Releases are signed with the DagNodes package-signing key and served
+  at `pkgs.dagnodes.org`.** The default `artifact-signer-fingerprint` is its
+  primary, `DA96EBDF01A6A635B1B4C28E4979D56134061DC2`, and `dispatch-rpm`
+  addresses `dagnodes/pkgs`, the repository `RPM_REPO_DISPATCH_TOKEN` holds
+  `contents: write` on. A caller that passes its own fingerprint keeps it.
+  Releases up to 1.6.0 keep the previous key's signatures and stay on GitHub;
+  `pkgs.dagnodes.org` serves the releases the DagNodes key signed.
+- **Rocky 9.9, Rocky 10.3 and current Fedora 44 images.** A release signs
+  its RPMs in the Rocky 9.9 image and verifies each RPM in the image quay.io
+  serves for `rockylinux:9` and `rockylinux:10`, and
+  registry.fedoraproject.org for `fedora:44`, on 2026-12-03. The pins before
+  named Rocky 9.8, Rocky 10.2 and the Fedora 44 image of 2026-10-13.
+
 ## [1.6.0] - 2026-10-17
 
 ### Added

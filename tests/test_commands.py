@@ -656,7 +656,7 @@ description="Skills and subagents for coding agents, released as versioned sets"
 """
 TEMPLATE_REUSE = """version = 1
 SPDX-PackageName = "ai-tools-assets-template"
-SPDX-PackageDownloadLocation = "https://github.com/dag-node/ai-tools-assets-template"
+SPDX-PackageDownloadLocation = "https://github.com/dagnodes/ai-tools-assets-template"
 
 [[annotations]]
 path = "**"
@@ -664,11 +664,11 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 the ai-tools-assets-template authors"
 SPDX-License-Identifier = "MIT-0"
 """
-TEMPLATE_CODEOWNERS = """* @dag-node/ai-tools-maintainers
-/publisher.conf @dag-node/ai-tools-maintainers
-/keys/ @dag-node/ai-tools-maintainers
-/.claude-plugin/ @dag-node/ai-tools-maintainers
-/.github/ @dag-node/ai-tools-maintainers
+TEMPLATE_CODEOWNERS = """* @dagnodes/ai-tools-maintainers
+/publisher.conf @dagnodes/ai-tools-maintainers
+/keys/ @dagnodes/ai-tools-maintainers
+/.claude-plugin/ @dagnodes/ai-tools-maintainers
+/.github/ @dagnodes/ai-tools-maintainers
 """
 TEMPLATE_VALIDATE = """# SPDX-License-Identifier: MIT-0
 name: validate
@@ -676,7 +676,7 @@ on:
   pull_request:
 jobs:
   ai-tools-assets-template:
-    uses: dag-node/ai-tools-assets-tools/.github/workflows/validate.yml@b11c27282193da07f1067ce905de6974e420c433 # v1.5.0
+    uses: dagnodes/ai-tools-assets-tools/.github/workflows/validate.yml@b11c27282193da07f1067ce905de6974e420c433 # v1.5.0
     with:
       enforce-signoff: true
 """
@@ -687,7 +687,7 @@ on:
     tags: ['*/v*']
 jobs:
   ai-tools-assets-template:
-    uses: dag-node/ai-tools-assets-tools/.github/workflows/set-release.yml@b11c27282193da07f1067ce905de6974e420c433 # v1.5.0
+    uses: dagnodes/ai-tools-assets-tools/.github/workflows/set-release.yml@b11c27282193da07f1067ce905de6974e420c433 # v1.5.0
     secrets: inherit
     with:
       tag-signer-fingerprints: change-me
@@ -796,7 +796,7 @@ class NewPublisher(unittest.TestCase):
         before = tree_state(self.root)
         cases = [
             (("--repository", "Acme/ai-tools-assets", "--contact", "change-me@acme.example"), "repo.publisher-conf"),
-            (("--repository", "Acme/ai-tools-assets", "--contact", "tools@acme.example", "--maintainers", "someone@dagnode.com"), "repo.publisher-conf"),
+            (("--repository", "Acme/ai-tools-assets", "--contact", "tools@acme.example", "--maintainers", "someone@dagnodes.org"), "repo.publisher-conf"),
             (("--repository", "OpenAI/ai-tools-assets", "--contact", "tools@acme.example"), "name.reserved-word"),
             (("--repository", "acme/3d-assets", "--contact", "tools@acme.example"), "repo.layout"),
             (("--repository", "Acme/ai-tools-assets", "--contact", "tools@acme.example", "--tag-signer", "0" * 39), "repo.layout"),

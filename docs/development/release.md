@@ -1,7 +1,7 @@
 # Branching and release
 
 How a change to the tools reaches `develop`, becomes a signed tag on `main`
-and an RPM on `rpm.dagnode.com`, and how an expired image digest is refreshed.
+and an RPM on `pkgs.dagnodes.org`, and how an expired image digest is refreshed.
 
 ## The flow
 
@@ -30,7 +30,7 @@ and an RPM on `rpm.dagnode.com`, and how an expired image digest is refreshed.
    build-rpm, sign-rpm, create-release, dispatch
       |
       v
-   GitHub release + rpm.dagnode.com
+   GitHub release + pkgs.dagnodes.org
       |
       | git tag -f -s v1, once the run is green
       v
@@ -38,7 +38,7 @@ and an RPM on `rpm.dagnode.com`, and how an expired image digest is refreshed.
 ```
 
 The rulesets of the repository decide the merge methods and who may tag. Each
-row is read from `gh api repos/dag-node/ai-tools-assets-tools/rulesets`:
+row is read from `gh api repos/dagnodes/ai-tools-assets-tools/rulesets`:
 
 | Ref | Ruleset | What it does |
 |---|---|---|
@@ -99,8 +99,8 @@ is a patch, and a new command, option or workflow input is a minor.
 
    ```bash
    git fetch origin
-   gh pr create --repo dag-node/ai-tools-assets-tools --base main --head develop --title "Merge develop" --body "$(git log --reverse --format='- %h **%s**' origin/main..origin/develop)"
-   gh pr merge <number> --repo dag-node/ai-tools-assets-tools --merge --admin
+   gh pr create --repo dagnodes/ai-tools-assets-tools --base main --head develop --title "Merge develop" --body "$(git log --reverse --format='- %h **%s**' origin/main..origin/develop)"
+   gh pr merge <number> --repo dagnodes/ai-tools-assets-tools --merge --admin
    ```
 
    `main-pr-required` asks for one approving review from a code owner,
@@ -134,9 +134,9 @@ is a patch, and a new command, option or workflow input is a minor.
    the tag against the maintainer key `release.yml` pins, runs the suite
    at the Python floor, signs the archive and the RPMs, creates the release
    with the archive, its `.sha256` and `.asc` and the `el9`, `el10` and `fc44`
-   RPMs, and asks `dag-node/rpm` to publish them. The release is published
+   RPMs, and asks `dagnodes/pkgs` to publish them. The release is published
    when each RPM answers at its tree,
-   as `https://rpm.dagnode.com/el/9/x86_64/ai-tools-assets-tools-1.6.0-1.el9.noarch.rpm`
+   as `https://pkgs.dagnodes.org/el/9/x86_64/ai-tools-assets-tools-1.6.0-1.el9.noarch.rpm`
    does for EL9 (`el/10` and `fedora/44` for the others); the publish run lags
    the dispatch by minutes.
 
@@ -244,7 +244,7 @@ at the first refusal:
 The pull request is rebase-merged into `develop`. **Checkpoint:**
 
 ```bash
-git ls-remote https://github.com/dag-node/ai-tools-assets-tools.git refs/heads/develop
+git ls-remote https://github.com/dagnodes/ai-tools-assets-tools.git refs/heads/develop
 ```
 
 That SHA, in full, is what every caller pins.
@@ -274,7 +274,7 @@ What it does, in order:
 3. Runs `check-images` from the tools' tree at that SHA, so the caller proves
    what it is about to pin.
 4. Rewrites every `uses:` line naming a workflow
-   of `dag-node/ai-tools-assets-tools` to `@<full sha>` with one comment,
+   of `dagnodes/ai-tools-assets-tools` to `@<full sha>` with one comment,
    `# develop <date>, <dists> digest, ai-tools-assets-tools#<PR>`,
    where `<date>` is the newest `# resolved` date of the pins the move brings
    and `<PR>` is the pull request GitHub names for the commit (`--pr <number>`
@@ -289,7 +289,7 @@ What it does, in order:
    release steps pin a <Distro> image digest <registry> no longer serves, so
    `check-images` failed every pull request here with `manifest unknown`.
    They now call the ai-tools-assets-tools `develop` commit `<sha, 7 hex>`
-   (dag-node/ai-tools-assets-tools#<PR>), which pins the digest `<repo>:<tag>`
+   (dagnodes/ai-tools-assets-tools#<PR>), which pins the digest `<repo>:<tag>`
    resolves to on <date>.
 
    Not a release of the tools: the next tools release carries the digest,
@@ -309,7 +309,7 @@ request starts green.
 
 The same command, given a tag, re-pins a caller to a release of the tools.
 A caller holds a `develop` branch because it follows the branch model of
-[dag-node/ai-tools-assets](https://github.com/dag-node/ai-tools-assets/blob/main/docs/development/release.md):
+[dagnodes/ai-tools-assets](https://github.com/dagnodes/ai-tools-assets/blob/main/docs/development/release.md):
 pull requests into `develop`, releases on `main`. From the caller's root,
 on its `develop` and with the tools checked out at `develop` beside it,
 after the final's release run is green:
@@ -365,7 +365,7 @@ what the command found and the command to run next, before anything is pushed:
 ```text
 ::error::release-steps: the tree has uncommitted changes (`git status --short` printed above); commit or stash them, then run again
 ::error::release-steps: check-images could not read every image (the lines above), so an expiry cannot be told from an outage: retry later, nothing was changed
-::error::release-steps: no pull request names commit 3f9c2a1 (`gh api repos/dag-node/ai-tools-assets-tools/commits/3f9c2a1/pulls` answered: …); pass it with `--pr <number>`
+::error::release-steps: no pull request names commit 3f9c2a1 (`gh api repos/dagnodes/ai-tools-assets-tools/commits/3f9c2a1/pulls` answered: …); pass it with `--pr <number>`
 ```
 
 `--dry-run` runs every check, prints the diff, the title and the body, and does

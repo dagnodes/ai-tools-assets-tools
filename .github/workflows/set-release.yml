@@ -6,23 +6,23 @@
 #       tags: ['*/v*']
 #   jobs:
 #     ai-tools-assets:
-#       uses: dag-node/ai-tools-assets-tools/.github/workflows/set-release.yml@v1
+#       uses: dagnodes/ai-tools-assets-tools/.github/workflows/set-release.yml@v1
 #       permissions:
 #         contents: write
 #       secrets: inherit
 #       with:
-#         dispatch-rpm: true              # notify dag-node/rpm, which publishes the RPM at rpm.dagnode.com
+#         dispatch-rpm: true              # notify dagnodes/pkgs, which publishes the RPM at pkgs.dagnodes.org
 #         tag-signer-fingerprints: ''     # space-separated primaries a release tag may be signed by
 #         tag-signer-key-url: ''          # where their public keys are fetched for the one check
 #         artifact-signer-fingerprint: '' # the primary of the key in the release environment's GPG_SIGNING_KEY
 #         tools-repository: ''            # a fork of this repository the tools are checked out from, as <owner>/<repo>
 #
-# The job verifies the tag, validates and builds the set with tools/build-set, signs SHA256SUMS and the zip with the
-# org package-signing key, packages the staged set as the RPM ai-tools-assets-sets-<set> with nFPM once for each
-# distribution rpm.dagnode.com serves, signs the RPMs inside an EL9 container and verifies each in its own distribution,
-# and creates the release with the zip, its .sha256 and .asc, SHA256SUMS, SHA256SUMS.asc and the RPMs; the zip holds
-# the set build-set staged, and SHA256SUMS.asc is a release asset beside it and a file in each RPM. Each step runs
-# packaging/release-steps.sh, the same steps this repository's own release.yml runs; that file states each step's
+# The job verifies the tag, validates and builds the set with tools/build-set, signs SHA256SUMS and the zip with the org
+# package-signing key, packages the staged set as the RPM ai-tools-assets-sets-<set> with nFPM once for each
+# distribution pkgs.dagnodes.org serves, signs the RPMs inside an EL9 container and verifies each in its own
+# distribution, and creates the release with the zip, its .sha256 and .asc, SHA256SUMS, SHA256SUMS.asc and the RPMs; the
+# zip holds the set build-set staged, and SHA256SUMS.asc is a release asset beside it and a file in each RPM. Each step
+# runs packaging/release-steps.sh, the same steps this repository's own release.yml runs; that file states each step's
 # checks and how the key material is held. A prerelease version (<set>/v1.2.0-rc.1) creates a prerelease and does not
 # dispatch.
 #
@@ -39,7 +39,7 @@
 # The set is read from the tag; the version is the tag's and must equal set.conf's, or build-set's zip carries
 # another name and the build step stops. The tools run from a checkout of the repository and commit that define this
 # workflow file (job.workflow_repository and job.workflow_sha), as validate.yml's do, and the resolve step refuses
-# a repository other than dag-node/ai-tools-assets-tools unless the caller names its fork in tools-repository, and
+# a repository other than dagnodes/ai-tools-assets-tools unless the caller names its fork in tools-repository, and
 # a file path other than .github/workflows/set-release.yml. The input widens nothing: the caller's `uses:` line
 # already chose the repository whose code runs with its secrets, and the step refuses a fork the caller did not name.
 # Neither checkout stores the job's write token in .git/config: git reads the tags of a public repository without it,
@@ -50,7 +50,7 @@ on:
   workflow_call:
     inputs:
       dispatch-rpm:
-        description: send repository_dispatch publish-rpm to dag-node/rpm once the release exists; a prerelease does not dispatch
+        description: send repository_dispatch publish-rpm to dagnodes/pkgs once the release exists; a prerelease does not dispatch
         type: boolean
         required: false
         default: false
@@ -68,9 +68,9 @@ on:
         description: the primary fingerprint of the key the release environment's GPG_SIGNING_KEY holds
         type: string
         required: false
-        default: 67F42DC18BF764B42D82F14256D2F802CF9832E4
+        default: DA96EBDF01A6A635B1B4C28E4979D56134061DC2
       tools-repository:
-        description: the fork of dag-node/ai-tools-assets-tools this workflow is called from, as <owner>/<repo>; the tools are checked out from it
+        description: the fork of dagnodes/ai-tools-assets-tools this workflow is called from, as <owner>/<repo>; the tools are checked out from it
         type: string
         required: false
         default: ''
@@ -124,7 +124,7 @@ jobs:
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           WORKFLOW_SHA: ${{ job.workflow_sha }}
           WORKFLOW_FILE_PATH: ${{ job.workflow_file_path }}
-          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dag-node/ai-tools-assets-tools' }}
+          TOOLS_REPOSITORY: ${{ inputs.tools-repository || 'dagnodes/ai-tools-assets-tools' }}
         run: |
           if [ -z "$WORKFLOW_REPOSITORY" ] || [ -z "$WORKFLOW_SHA" ] || [ -z "$WORKFLOW_FILE_PATH" ]; then
             echo "::error::job.workflow_repository, job.workflow_sha or job.workflow_file_path is empty (GitHub Enterprise Server does not define them); the tools cannot be checked out at a known commit" >&2
@@ -166,7 +166,7 @@ jobs:
         run: bash "$TOOLS/packaging/release-steps.sh" verify-tag "$TAG" "$EVENT_SHA"
 
       - name: Python
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -185,7 +185,7 @@ jobs:
           done
           echo "ZIP=$zip" >> "$GITHUB_ENV"
 
-      - name: The signing key is the pinned artifact signer, the dispatch token reads dag-node/rpm, and every image is pulled
+      - name: The signing key is the pinned artifact signer, the dispatch token reads dagnodes/pkgs, and every image is pulled
         env:
           GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
           GPG_SIGNING_PASSPHRASE: ${{ secrets.GPG_SIGNING_PASSPHRASE }}
@@ -221,7 +221,7 @@ jobs:
             "Set $SET $VERSION. The zip, SHA256SUMS and the RPM are signed by the package-signing key, primary $ARTIFACT_SIGNER_PRIMARY_FINGERPRINT; verify the zip with its .asc, the set with SHA256SUMS.asc, and the RPM with rpmkeys -K." \
             "$ZIP" "$ZIP.sha256" "$ZIP.asc" "build/$SET/SHA256SUMS" "build/$SET/SHA256SUMS.asc" dist/rpm/*.rpm
 
-      - name: Notify dag-node/rpm to publish the RPMs
+      - name: Notify dagnodes/pkgs to publish the RPMs
         if: env.DISPATCH_RPM == 'true'
         env:
           RPM_REPO_DISPATCH_TOKEN: ${{ secrets.RPM_REPO_DISPATCH_TOKEN }}

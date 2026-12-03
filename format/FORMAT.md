@@ -76,7 +76,7 @@ or `claude`. A skill's directory, a subagent's file stem and the frontmatter
 `name` are the asset name. An asset's id is `<set>/<kind>/<name>`.
 
 A published set is named `<publisher>` or `<publisher>-<topic>`; `core` belongs
-to dag-node. A set name does not start with a word
+to dagnodes. A set name does not start with a word
 from `tools/reserved-words.txt`, the names of AI vendors, their agents
 and models, and large technology companies. An authored asset carries its set's
 prefix, `ai-tools-` in `core` and `<set>-` elsewhere, and `ai-tools-` is
@@ -469,7 +469,7 @@ differ.
 | `name.grammar` | refuses | a name is 1 to 64 characters of `a-z`, `0-9` and single hyphens, starting and ending with a letter or digit |
 | `name.reserved-claude` | refuses | a name does not contain `anthropic` or `claude` |
 | `name.reserved-word` | refuses | a set name does not start with a word from `reserved-words.txt` |
-| `name.publisher` | refuses | a set is named `<publisher>` or `<publisher>-<topic>`; `core` belongs to dag-node |
+| `name.publisher` | refuses | a set is named `<publisher>` or `<publisher>-<topic>`; `core` belongs to dagnodes |
 | `name.asset-prefix` | refuses | an authored asset of `core` is named `ai-tools-<name>`; one of another set `<set>-<name>` |
 | `name.frontmatter` | refuses | the frontmatter `name` equals the directory or file-stem name |
 | `name.collision` | refuses | a skill and a subagent do not share a name |
