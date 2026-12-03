@@ -433,6 +433,12 @@ def today() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
+def resolved_date(dist: str) -> str:
+    """The date the release steps' <DIST>_IMAGE line ends in; a copy keeps it, and so does a line a refresh leaves."""
+    text = RELEASE_STEPS.read_text(encoding="utf-8")
+    return re.search(rf"^{dist.upper()}_IMAGE=\S+ # resolved (\S+)$", text, flags=re.M).group(1)
+
+
 def refresh_entry(date: str) -> str:
     """The changelog entry refresh-images writes for the Fedora 44 image."""
     return ("- **Fedora 44 image.** A release verifies its Fedora 44 RPM in the image\n"
@@ -555,7 +561,7 @@ class RefreshImages(ChangeCase):
         self.assertEqual(self.git(self.tools, "status", "--porcelain"), "")
         script = self.git(self.tools, "show", f"{REFRESH_BRANCH}:packaging/release-steps.sh")
         self.assertIn(f"\nFC44_IMAGE={IMAGES['fc44']}@{CURRENT['fc44']} # resolved {date}\n", script)
-        self.assertIn(f"\nEL9_IMAGE={IMAGES['el9']}@{PINNED['el9']} # resolved 2026-10-08\n", script)
+        self.assertIn(f"\nEL9_IMAGE={IMAGES['el9']}@{PINNED['el9']} # resolved {resolved_date('el9')}\n", script)
         changelog = self.git(self.tools, "show", f"{REFRESH_BRANCH}:CHANGELOG.md")
         self.assertIn(f"## [Unreleased]\n\n### Fixed\n\n{refresh_entry(date)}\n## [1.2.0]", changelog)
         self.assertEqual(self.git(self.tools, "diff", "--name-only", f"develop..{REFRESH_BRANCH}").splitlines(),
@@ -806,7 +812,7 @@ class RefreshImages(ChangeCase):
         script = self.git(self.tools, "show", f"{branch}:packaging/release-steps.sh")
         self.assertIn(f"\nEL9_IMAGE={IMAGES['el9']}@{CURRENT['el9']} # resolved {date}\n", script)
         self.assertIn(f"\nFC44_IMAGE={IMAGES['fc44']}@{CURRENT['fc44']} # resolved {date}\n", script)
-        self.assertIn(f"\nEL10_IMAGE={IMAGES['el10']}@{PINNED['el10']} # resolved 2026-10-08\n", script)
+        self.assertIn(f"\nEL10_IMAGE={IMAGES['el10']}@{PINNED['el10']} # resolved {resolved_date('el10')}\n", script)
         message = unwrap(self.git(self.tools, "log", "-1", "--format=%B", branch))
         self.assertTrue(message.startswith("build(packaging): pin the Rocky 9 and Fedora 44 images quay.io serves\n\n"
                                            "quay.io retired the Rocky 9 and Fedora 44 digests the release steps pinned"
