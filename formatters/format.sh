@@ -11,11 +11,14 @@
 # for that kind -- `formatters/fill-comments.sh` for a source comment or a config header, `formatters/fill-markdown.py`
 # for a page -- so the formatter does not hold a copy of the rule the checker resolves; a kind it has no filler for is
 # reported and left. It closes by re-running the checker over what it touched, for a line over its column
-# and for a paragraph line that ends on a tie word, which a fill leaves where the unit after the word is wider than
-# the column. What it could not fix is reported, and it exits 1 while any of that remains, while a filler refused
-# a file, or where the checker itself could not run -- a report that read an aborted run as a clean one would exit 0
-# over lines it never measured. The checker reads the tie words from the comment filler's list, which `--tie-list`
-# names. A checker that does not take the option is refused before the first write, by a run over an empty input.
+# and for a paragraph line that ends on a tie word, which stands where a filler left the paragraph as written. A tie
+# word stays with a code span or a link too wide to share a line with it. The checker does not measure that line
+# on a page, since no wrap shortens a line of two units, and reports it in a source comment, as it does under a quote
+# mark or after a list marker, which counts as a unit. What the run could not fix is reported, and it exits 1 while any
+# of that remains, while a filler refused a file, or where the checker itself could not run -- a report that read
+# an aborted run as a clean one would exit 0 over lines it never measured. The checker reads the tie words
+# from the comment filler's list, which `--tie-list` names. A checker that does not take the option is refused
+# before the first write, by a run over an empty input.
 #
 # A run with no file named answers for what the edit added: its closing check reports what each file holds beyond
 # `HEAD`, through the checker's `--new`, so a line in a paragraph the run did not fill does not decide the exit status.

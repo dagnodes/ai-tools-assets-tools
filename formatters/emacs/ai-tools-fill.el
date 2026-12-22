@@ -3,12 +3,15 @@
 ;;
 ;; The formatter for the wrap rule the writing standard states: a comment is read as written, so
 ;; each file kind wraps at its own column, and no comment line ends on an article, a conjunction,
-;; a preposition, or a wh-word. The words are this file's list, and `prose-check.py' reads it
-;; to report a line a fill left that way. The column is `fill-column', which
-;; `.dir-locals.el' at the repository root sets per mode. Emacs's paragraph filler already knows
-;; every language's comment syntax, so the rule is a `fill-nobreak-predicate' hook.
+;; a preposition, a wh-word, or a word that negates, limits or conditions what follows. The words
+;; are this file's list, and `prose-check.py' reads it to report a line a fill left that way. The
+;; column is `fill-column', which `.dir-locals.el' at the repository root sets per mode.
+;; `ai-tools-fill--line-ends' chooses the breaks of a paragraph, and keeps an auxiliary verb with its
+;; negation where the two fit on a line with the word after them.
 ;;
-;; Interactive use: load this file, then `M-q' on a comment block. Batch use over whole files:
+;; Interactive use: load this file, then `M-q' on a comment block, which fills it as a batch run does.
+;; and leaves what one leaves. Any other text, such as a Lisp comment, Emacs fills by its own rules,
+;; with a hook that keeps a line from ending on a tie word or inside a code span. Batch use over whole files:
 ;; `bash formatters/fill-comments.sh <file>...', which calls `ai-tools-fill-comments-file'.
 ;;
 ;; The batch filler is conservative on purpose. It fills a run of consecutive lines carrying the
@@ -45,48 +48,64 @@
     "of" "to" "in" "on" "at" "by" "for" "with" "from" "into" "onto" "upon" "over" "under"
     "above" "below" "between" "among" "through" "during" "before" "after" "about" "against"
     "along" "across" "around" "near" "off" "out" "up" "down" "via" "per" "as"
-    "what" "which" "who" "whom" "whose" "that" "when" "where" "why" "how")
+    "what" "which" "who" "whom" "whose" "that" "when" "where" "why" "how"
+    "not" "no" "never" "cannot" "neither" "without" "except" "unless" "until" "if" "only" "than" "whether")
   "The words a line does not end on: they tie to the word after them.
+The last line holds the words that negate, limit or condition what follows. A search prints one
+line, and the text after such a word, read alone, claims what the sentence does not. A word that
+leaves the next line incomplete and not wrong, such as a verb or a pronoun, is not in the list.
 `formatters/fill-markdown.py' reads this list at run time, so the two formatters share it,
 and `formatters/format.sh' names this file to the checker.")
 
-(defun ai-tools-no-break-after-tie ()
-  "Non-nil when the word before point is a tie word, so the filler does not break here.
-A word closing a sentence is not a tie; trailing punctuation around the word is ignored."
-  (save-excursion
-    (skip-chars-backward " \t")
-    (let ((end (point)))
-      (skip-chars-backward "^ \t\n")
-      (let ((word (buffer-substring-no-properties (point) end)))
-        (and (not (string-match-p "[.!?]\\'" word))
-             (member (downcase (string-trim-right word "[,;:)\"'`]+")) ai-tools-tie-words))))))
+(defconst ai-tools-auxiliary-verbs
+  '("am" "is" "are" "was" "were" "be" "been" "has" "have" "had" "do" "does" "did"
+    "can" "could" "may" "might" "must" "shall" "should" "will" "would")
+  "The auxiliary verbs: a line does not end on one before a word of `ai-tools-negations'.
+`formatters/fill-markdown.py' reads this list, and the two after it, as it reads the tie words.")
 
-(add-hook 'fill-nobreak-predicate #'ai-tools-no-break-after-tie)
+(defconst ai-tools-auxiliary-verbs-before-not
+  '("need")
+  "The verbs that are auxiliary before `not' alone: `need' is a main verb in `need no' and `need only'.")
 
-(defconst ai-tools-fill--code-span "\\(`+\\)[^`]*?\\1"
-  "An inline code span: a backtick run, content without a backtick, and a matching run.
+(defconst ai-tools-negations
+  '("not" "no" "never" "neither" "only")
+  "The words that negate or limit the auxiliary verb before them.
+A search for the subject prints the line the verb is on, and a negation on the next line is not in it.")
+
+(defconst ai-tools-fill--contraction "\\`[a-z]+n['’]t\\'"
+  "A contraction of `not', which a line does not end on, as it does not on `not'.
+It is a rule on the ending, since the checker refuses a tie list that holds an apostrophe.")
+
+(defconst ai-tools-fill--word-opens "[(\"'“‘*_]+"
+  "What stands before a word without being part of it: emphasis, a quotation mark, a parenthesis.
+A backtick marks a literal and is not one of them. `formatters/fill-markdown.py' states these sets
+again.")
+
+(defconst ai-tools-fill--word-closes "[\"'”’*_]+"
+  "What stands after a word without being part of it and without ending its phrase.")
+
+(defun ai-tools-fill--tie-p (word)
+  "Non-nil when a line may not end on WORD: a tie word or a contraction of `not'.
+A mark that closes a sentence stays on the word and keeps it out. The last word of a code span
+reads as prose here, as the checker reads a comment."
+  (let ((bare (downcase (string-trim word ai-tools-fill--word-opens "[\"'”’*_,;:)`]+"))))
+    (or (member bare ai-tools-tie-words)
+        (string-match-p ai-tools-fill--contraction bare))))
+
+(defun ai-tools-fill--auxiliary-pair-p (word following-word)
+  "Non-nil when WORD is an auxiliary verb and FOLLOWING-WORD the negation that completes it.
+A comma or a closing parenthesis after the verb ends its phrase, so the break after `it is,'
+stays allowed. A word with a backtick is a literal, and is neither."
+  (let ((verb (downcase (string-trim word ai-tools-fill--word-opens ai-tools-fill--word-closes)))
+        (negation (downcase (string-trim following-word ai-tools-fill--word-opens "[\"'”’*_.,;:!?)]+"))))
+    (or (and (member verb ai-tools-auxiliary-verbs) (member negation ai-tools-negations))
+        (and (member verb ai-tools-auxiliary-verbs-before-not) (equal negation "not")))))
+
+(defconst ai-tools-fill--code-span "\\(```+\\)[^`]*?\\1\\|``[^`]*\\(?:`[^`]+\\)*``\\|`[^`]+`"
+  "An inline code span: a backtick run, content without a run of that length, and a matching run.
 `formatters/fill-markdown.py' reads the checker's `BACKTICK_SPAN' for the same rule, which elisp
-cannot read, so this states it again -- narrower in one way, since a span whose content holds a
-backtick run of another length is not matched.")
-
-(defun ai-tools-no-break-in-code-span ()
-  "Non-nil when point stands inside a code span, so the filler does not break there.
-A span holds a literal a reader searches for whole -- a command line, an owner and mode, a flag
-with its operand -- and `grep' finds one only while its span is on one line. A span wider than
-the column runs the line over instead, since a wider line is still a line."
-  (save-match-data
-    (let ((break (point))
-          (inside nil))
-      (save-excursion
-        (goto-char (line-beginning-position))
-        (let ((limit (line-end-position)))
-          (while (and (not inside)
-                      (re-search-forward ai-tools-fill--code-span limit t))
-            (when (and (< (match-beginning 0) break) (> (match-end 0) break))
-              (setq inside t)))))
-      inside)))
-
-(add-hook 'fill-nobreak-predicate #'ai-tools-no-break-in-code-span)
+cannot read, so this states it again -- narrower in one way, since the content of a span that opens
+on three backticks or more does not hold any.")
 
 (defconst ai-tools-fill--prose-line "^\\([ \t]*\\(?:#\\|//\\)\\) \\([^ \t].*\\)$"
   "A comment line the batch filler may fill: prefix, one space, text.")
@@ -127,10 +146,12 @@ line left alone, which `ai-tools-fill--skip-line-p' reads outside the code spans
 
 (defun ai-tools-fill--skip-line-p ()
   "Non-nil when the line at point is one the batch filler leaves alone.
-That is a line `ai-tools-fill--skip-line' matches, or one carrying `ai-tools-fill--rule-run'
-outside its code spans: a span holds a literal such as `*** ... File:', which a banner does not,
-and read as a banner it left the paragraph holding it over the column."
+That is a line `ai-tools-fill--skip-line' matches, a fence marker, which may name a language after
+a space, or a line carrying `ai-tools-fill--rule-run' outside its code spans: a span holds a literal
+such as `*** ... File:', which a banner does not, and read as a banner it left the paragraph holding
+it over the column."
   (or (looking-at ai-tools-fill--skip-line)
+      (looking-at-p ai-tools-fill--comment-fence)
       (let ((text (buffer-substring-no-properties (line-beginning-position) (line-end-position))))
         (save-match-data
           (string-match-p ai-tools-fill--rule-run
@@ -159,12 +180,8 @@ Prose uses it as a dash too, and a wrapped paragraph can put two of those at one
 
 (defun ai-tools-fill--join-run (beg end)
   "Join the lines between BEG and END into one, dropping the `fill-prefix' from each.
-The fill is handed one line, which does two things. `fill-delete-newlines' adds a space after a
-sentence that ended a line -- unconditionally, `sentence-end-double-space' deciding only whether
-`canonically-space-region' takes it back, and that pass is the one NOSQUEEZE turns off -- so a
-run with no line end inside it is never given the second space. And every pass reads the same
-input, so where the breaks fall does not depend on where they fell last time. NOSQUEEZE itself
-stays on, since it is what keeps an aligned fragment's own column spacing."
+Every pass then reads the same input, so where the breaks fall does not depend on where they fell
+last time. A run of spaces inside a line stays, since it is an aligned fragment's column spacing."
   (save-excursion
     (goto-char beg)
     (while (re-search-forward (concat "\n" (regexp-quote fill-prefix)) end t)
@@ -283,17 +300,144 @@ as:') does not, so the commands under it are not joined to it.")
 
 (defvar ai-tools-fill--cell-column nil
   "The column a column table's second column starts at, while one of its cells is filled.
-`ai-tools-no-break-before-cell' reads it, so the fill does not break inside the first column or
-the gap after it.")
-
-(defun ai-tools-no-break-before-cell ()
-  "Non-nil when a column table's cell is being filled and point stands left of its column."
-  (and ai-tools-fill--cell-column (< (current-column) ai-tools-fill--cell-column)))
-
-(add-hook 'fill-nobreak-predicate #'ai-tools-no-break-before-cell)
+A line does not end left of it, so the first column stays as it is.")
 
 (defconst ai-tools-fill--comment-line "^\\([ \t]*\\(?:#\\|//\\)\\)\\( *\\)\\([^ \t\n].*\\)$"
   "A comment line read as a column table reads it: the marker, the spaces after it, the text.")
+
+(defun ai-tools-fill--units (beg end)
+  "The units between BEG and END, on one line, as a list of (START END FIRST-END LAST-START).
+A unit is a word, or the words a code span joins: a span holds a literal a reader searches for whole
+-- a command line, an owner and mode, a flag with its operand -- and `grep' finds one only while it
+is on one line. FIRST-END is where the unit's first word ends, and LAST-START where its last begins."
+  (save-excursion
+    (let ((spans nil) (units nil))
+      (goto-char beg)
+      (while (re-search-forward ai-tools-fill--code-span end t)
+        (push (cons (match-beginning 0) (match-end 0)) spans))
+      (setq spans (nreverse spans))
+      (goto-char beg)
+      (while (progn (skip-chars-forward " \t" end) (< (point) end))
+        (let ((start (point)))
+          (skip-chars-forward "^ \t" end)
+          (while (and spans (<= (cdar spans) start))
+            (setq spans (cdr spans)))
+          (if (and units spans (< (caar spans) start))
+              (setcar units (list (nth 0 (car units)) (point) (nth 2 (car units)) start))
+            (push (list start (point) (point) start) units))))
+      (nreverse units))))
+
+(defun ai-tools-fill--line-ends (beg end)
+  "Where the lines of the paragraph between BEG and END, on one line, end, the last line left out.
+The positions come last to first. Of every way to break the paragraph, this is the one with
+the fewest columns past `fill-column', then the fewest auxiliary verbs parted from their negation,
+then the longest first line, and so on down. No line ends on a tie word, inside a code span,
+at a gap of two spaces or left of a cell's column. `wrap' of `formatters/fill-markdown.py' chooses
+by the same order.
+BEG is where the text of the first line starts, and the other lines start with the `fill-prefix'.
+A column is a character, as the checker counts it."
+  ;; HELD is non-nil after a unit a line may not end on, and PARTS is 1 after a verb its negation follows.
+  ;; EXCESS, PARTED and STOPS hold, for the text from each unit on, the best way to break it: its columns
+  ;; past `fill-column', the verbs it parts, and the unit its second line starts with.
+  (let* ((units (vconcat (ai-tools-fill--units beg end)))
+         (count (length units))
+         (line-start (save-excursion (goto-char beg) (line-beginning-position)))
+         (first-indent (- beg line-start))
+         (indent (length fill-prefix))
+         (held (make-vector count nil))
+         (parts (make-vector count 0))
+         (excess (make-vector (1+ count) 0))
+         (parted (make-vector (1+ count) 0))
+         (stops (make-vector (1+ count) count))
+         (start (1- count)))
+    (dotimes (index (1- count))
+      (let* ((unit (aref units index))
+             (next (aref units (1+ index)))
+             (word (buffer-substring-no-properties (nth 3 unit) (nth 1 unit)))
+             (next-word (buffer-substring-no-properties (car next) (nth 2 next)))
+             (next-column (- (car next) line-start))
+             (cell-column (or ai-tools-fill--cell-column 0)))
+        (aset held index (or (ai-tools-fill--tie-p word)
+                             (< next-column cell-column)
+                             (and (> next-column cell-column) (> (- (car next) (nth 1 unit)) 1))))
+        (when (ai-tools-fill--auxiliary-pair-p word next-word)
+          (aset parts index 1))))
+    (while (>= start 0)
+      (let ((stop (1+ start))
+            (from (- (car (aref units start)) (if (= start 0) first-indent indent)))
+            (best-excess most-positive-fixnum)
+            (best-parted 0)
+            (best-stop count)
+            (over 0))
+        (while (and (<= stop count)
+                    (<= (setq over (max 0 (- (nth 1 (aref units (1- stop))) from fill-column))) best-excess))
+          (unless (aref held (1- stop))
+            (let ((total (+ over (aref excess stop)))
+                  (splits (+ (aref parts (1- stop)) (aref parted stop))))
+              (when (or (< total best-excess) (and (= total best-excess) (<= splits best-parted)))
+                (setq best-excess total best-parted splits best-stop stop))))
+          (setq stop (1+ stop)))
+        (aset excess start best-excess)
+        (aset parted start best-parted)
+        (aset stops start best-stop))
+      (setq start (1- start)))
+    (let ((index 0) (ends nil))
+      (while (< (setq index (aref stops index)) count)
+        (push (nth 1 (aref units (1- index))) ends))
+      ends)))
+
+(defun ai-tools-fill--text-start ()
+  "Where the text of the line at point starts, after a comment marker and the spaces around it."
+  (save-excursion
+    (beginning-of-line)
+    (if (looking-at ai-tools-fill--comment-line)
+        (match-beginning 3)
+      (skip-chars-forward " \t")
+      (point))))
+
+(defun ai-tools-fill--single-sentence-spaces (beg)
+  "Leave one space after each sentence between BEG and the end of its line.
+A fill puts one space where it joins two lines, so a second one would give the next fill another
+text to break. The gap after a contract's `<args>...' and the one before its `--' separate columns
+and stay, as do the spaces in a code span."
+  (let ((next nil))
+    (dolist (unit (nreverse (ai-tools-fill--units beg (line-end-position))))
+      (let ((word (buffer-substring-no-properties (nth 3 unit) (nth 1 unit))))
+        (when (and next
+                   (string-match-p "[.!?]\\'" word)
+                   (not (string-match-p "\\.\\.\\'" word))
+                   (string-match-p "[[:alnum:]]" (buffer-substring-no-properties (car next) (nth 1 next))))
+          (delete-region (1+ (nth 1 unit)) (car next))))
+      (setq next unit))))
+
+(defun ai-tools-fill--break-line ()
+  "Break the paragraph on the line at point into lines, each after the first with the `fill-prefix'.
+The spaces of a table's row stay, since a row may be a command and its argument: a gap of two in
+one is not broken, so a second fill reads the same text."
+  (let ((beg (ai-tools-fill--text-start)))
+    (unless ai-tools-fill--cell-column
+      (ai-tools-fill--single-sentence-spaces beg))
+    (dolist (end (ai-tools-fill--line-ends beg (line-end-position)))
+      (goto-char end)
+      (delete-horizontal-space)
+      (insert "\n" fill-prefix))))
+
+(defun ai-tools-no-break-here ()
+  "Non-nil when a line does not end at point: after a tie word, or inside a code span.
+This is for the text Emacs fills by its own rules, such as a Lisp comment or a paragraph of a mail."
+  (save-match-data
+    (save-excursion
+      (skip-chars-backward " \t")
+      (let ((break (point))
+            (inside nil))
+        (goto-char (line-beginning-position))
+        (while (and (not inside) (re-search-forward ai-tools-fill--code-span (line-end-position) t))
+          (setq inside (< (match-beginning 0) break (match-end 0))))
+        (goto-char break)
+        (skip-chars-backward "^ \t\n")
+        (or inside (ai-tools-fill--tie-p (buffer-substring-no-properties (point) break)))))))
+
+(add-hook 'fill-nobreak-predicate #'ai-tools-no-break-here)
 
 (defconst ai-tools-fill--not-a-row
   (concat "[|│┃║]\\|[-=_*─━]\\{3,\\}"
@@ -461,7 +605,7 @@ prefix of every line after the first."
           (goto-char row)
           (while (< (point) next)
             (end-of-line)
-            (when (> (current-column) fill-column) (setq over t))
+            (when (> (- (point) (line-beginning-position)) fill-column) (setq over t))
             (forward-line 1)))
         (when over
           ;; The cell stops before the newline that ends its last line, or at the buffer's end. A cell
@@ -481,7 +625,8 @@ prefix of every line after the first."
               (goto-char row)
               (while (re-search-forward (concat "\n" (regexp-quote marker) " *") stop t)
                 (replace-match " ")))
-            (fill-region row stop nil t)
+            (goto-char row)
+            (ai-tools-fill--break-line)
             (setq filled (1+ filled))))
         (setq remaining (cdr remaining))))
     filled))
@@ -528,7 +673,7 @@ over it, which the closing width report names. The line is never wrapped."
           (skip-chars-backward " \t")
           (let* ((rule-end (point))
                  (rule-start (progn (skip-chars-backward rule) (point)))
-                 (excess (- (save-excursion (goto-char rule-end) (current-column)) fill-column))
+                 (excess (- rule-end (line-beginning-position) fill-column))
                  (removable (- rule-end rule-start 3)))
             (when (and (> excess 0) (> removable 0))
               (delete-region (- rule-end (min excess removable)) rule-end)
@@ -545,8 +690,6 @@ because the span crosses its first or last line. Returns the number of paragraph
 and headers filled. See the file header for what is left alone and for the shapes filled
 by rules of their own."
   (let ((filled 0)
-        (sentence-end-double-space nil)
-        (colon-double-space nil)
         (ranges (and ranges (ai-tools-fill--range-markers ranges)))
         (ai-tools-fill--verbatim-present
          (save-excursion (goto-char (point-min))
@@ -615,7 +758,8 @@ by rules of their own."
                         (when report-split-span
                           (funcall report-split-span (car crossing) (cdr crossing)))
                       (ai-tools-fill--join-run beg end)
-                      (fill-region beg end nil t)
+                      (goto-char beg)
+                      (ai-tools-fill--break-line)
                       (goto-char end)
                       (setq filled (1+ filled)))))))
           (forward-line 1))))
@@ -651,6 +795,25 @@ across a line the filler keeps; the paragraph is left as written until the span 
           (when (buffer-modified-p)
             (save-buffer))
           (message "%s: %d comment paragraph(s) filled at %d columns" file count fill-column))))))
+
+(defun ai-tools-fill-comment-at-point (&optional _justify region)
+  "Do for the comment line at point what a batch run does; nil where Emacs is to fill the text.
+That is a marked REGION, and any line that is not a `#' or `//' comment of the buffer's language.
+A comment a batch run leaves as written stays, with a message: Emacs would join it to the paragraph
+beside it, or to the code after it where it reads the comment as part of a string. A hook on Emacs's
+own fill cannot choose the breaks either, since Emacs does not offer it each one: it passes over
+the end of a sentence that one space follows."
+  (when (and (not (and region transient-mark-mode mark-active))
+             (string-match-p "\\`\\(?:#\\|//\\)" (or comment-start ""))
+             (save-excursion
+               (beginning-of-line)
+               (looking-at-p "[ \t]*\\(?:#\\|//\\)")))
+    (let ((line (line-number-at-pos)))
+      (when (zerop (ai-tools-fill-comments (list (cons line line))))
+        (message "This comment line is one the filler leaves as written")))
+    t))
+
+(advice-add 'fill-paragraph :before-until #'ai-tools-fill-comment-at-point)
 
 (provide 'ai-tools-fill)
 ;;; ai-tools-fill.el ends here

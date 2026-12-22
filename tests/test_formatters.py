@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import pathlib
+import random
 import re
 import shutil
 import subprocess
@@ -242,14 +244,166 @@ class FillComments(unittest.TestCase):
             "#                              classifies it\n"
             "#   label                      the entrypoint's live label\n"
             "x=1\n"),
+        "a tie before its object": (
+            "# The helper opens the file it was given by name, and so it does not follow a link.\n"
+            "x=1\n"
+            "# The helper opens the file it was given by name, and that holds unless a link is there.\n",
+            "# The helper opens the file it was given by name, and so it\n"
+            "# does not follow a link.\n"
+            "x=1\n"
+            "# The helper opens the file it was given by name, and that holds\n"
+            "# unless a link is there.\n"),
+        "an auxiliary before a negation or limit": (
+            "# The helper reads every name in the directory, and the last one is not one of them.\n"
+            "x=1\n"
+            "# The helper reads every name in the directory, and the last one is, not one of them.\n"
+            "x=2\n"
+            "# The helper reads every name in the directory, and the last one is **never** read.\n",
+            "# The helper reads every name in the directory, and the last one\n"
+            "# is not one of them.\n"
+            "x=1\n"
+            "# The helper reads every name in the directory, and the last one is,\n"
+            "# not one of them.\n"
+            "x=2\n"
+            "# The helper reads every name in the directory, and the last one\n"
+            "# is **never** read.\n"),
+        "a code span whose last word is a tie word": (
+            "# The parser treats the last two words of the message `option not` as a prefix.\n",
+            "# The parser treats the last two words of the message\n"
+            "# `option not` as a prefix.\n"),
+        "a first column that ends on a tie word": (
+            "# The inputs:\n"
+            "#   a  the first of the inputs\n"
+            "#   mode of  `tool run --verbose --width 72 --check --depth 12 --colour auto` and more\n"
+            "#      of the text\n"
+            "x=1\n",
+            "# The inputs:\n"
+            "#   a  the first of the inputs\n"
+            "#   mode of  `tool run --verbose --width 72 --check --depth 12 --colour auto`\n"
+            "#      and more of the text\n"
+            "x=1\n"),
+        "two spaces after a sentence": (
+            "# The first sentence of the comment is here.  The second one follows it, and it is long.\n"
+            "x=1\n"
+            "# See the span `a.  b` in the text.  The first of them is not the last one here.\n"
+            "# say_it [loud] <word...> : the words.  A loud one goes in capital letters.\n",
+            "# The first sentence of the comment is here. The second one follows it,\n"
+            "# and it is long.\n"
+            "x=1\n"
+            "# See the span `a.  b` in the text. The first of them is not the last\n"
+            "# one here. say_it [loud] <word...> : the words. A loud one goes\n"
+            "# in capital letters.\n"),
+        "the gap after the arguments of a contract": (
+            "# run_each <name>...  -- run the command over each of the names it is given.  The first\n"
+            "# failure ends it.\n"
+            "x=1\n"
+            "# run_each_command_of_the_table_in_order <name> <second_arguments>...  -- run each\n"
+            "# of the names.\n"
+            "x=1\n"
+            "# stub_each <name>...  makes each of the names answer as the command does, and the\n"
+            "# last one too.\n",
+            "# run_each <name>...  -- run the command over each of the names it is\n"
+            "# given. The first failure ends it.\n"
+            "x=1\n"
+            "# run_each_command_of_the_table_in_order <name>\n"
+            "# <second_arguments>...  -- run each of the names.\n"
+            "x=1\n"
+            "# stub_each <name>...  makes each of the names answer as the command\n"
+            "# does, and the last one too.\n"),
+        "a cell keeps its spaces, which may be an argument's": (
+            "# The inputs:\n"
+            "#   mode   `tool run --all  --verbose.  --width 72 --check --depth 12 --colour auto`\n"
+            "#   label  the words `a.  b` of the second one stay.  So does the gap before this.\n"
+            "x=1\n"
+            "# Usage:\n"
+            "#   echo  \"one two.  three\" \"four five six.  seven\" \"eight nine ten.  eleven\"\n"
+            "#   cat   file\n"
+            "x=1\n",
+            "# The inputs:\n"
+            "#   mode   `tool run --all  --verbose.  --width 72 --check --depth 12 --colour auto`\n"
+            "#   label  the words `a.  b` of the second one stay.  So does the gap\n"
+            "#          before this.\n"
+            "x=1\n"
+            "# Usage:\n"
+            "#   echo  \"one two.  three\" \"four five six.  seven\" \"eight nine\n"
+            "#         ten.  eleven\"\n"
+            "#   cat   file\n"
+            "x=1\n"),
+        "a fence marker that names its language after a space": (
+            "# The command:\n"
+            "# ``` sh\n"
+            "# echo \"one two.  three\"\n"
+            "# ```\n"
+            "x=1\n",
+            None),
+        "a table a tab indents, whose rows fit": (
+            "\t# The inputs:\n"
+            "\t#   mode   the first of the inputs, in a row that is 72 columns wide so\n"
+            "\t#          it stays\n"
+            "\t#   label  the second of the inputs\n"
+            "\tx=1\n",
+            None),
+        "a decorated header a tab indents, which fits": (
+            "\t# ── A header whose rule ends at the column, a tab being one ──────────\n"
+            "\tx=1\n",
+            None),
+        "a first column that numbers the rows": (
+            "# The inputs:\n"
+            "#   1.  mode   the first of the inputs.  It is long enough to be broken here once.\n"
+            "#   2.  label  the second of the inputs\n"
+            "x=1\n",
+            "# The inputs:\n"
+            "#   1.  mode   the first of the inputs.  It is long enough to be broken\n"
+            "#              here once.\n"
+            "#   2.  label  the second of the inputs\n"
+            "x=1\n"),
+        "a cell that fits under its label": (
+            "# The inputs:\n"
+            "#   a  the first of the inputs\n"
+            "#   mode  =  `tool run --verbose --width 72 --check --depth 12 --colour auto` and more\n"
+            "#      of the text\n"
+            "x=1\n",
+            "# The inputs:\n"
+            "#   a  the first of the inputs\n"
+            "#   mode  =\n"
+            "#      `tool run --verbose --width 72 --check --depth 12 --colour auto`\n"
+            "#      and more of the text\n"
+            "x=1\n"),
+        "a comment a tab indents": (
+            "\t# A tab counts as one column, as the checker counts it, so this fits.\n"
+            "\tx=1\n"
+            "\t# A tab counts as one column, as the checker counts it, and here is one more line of the "
+            "words, which fills this one column from side to side where it ends.\n",
+            "\t# A tab counts as one column, as the checker counts it, so this fits.\n"
+            "\tx=1\n"
+            "\t# A tab counts as one column, as the checker counts it, and here is one\n"
+            "\t# more line of the words, which fills this one column from side to side\n"
+            "\t# where it ends.\n"),
+        "the spaces after a paragraph": (
+            "# The names in the file are not read here, and the names in the other one are.   \n"
+            "x=1\n",
+            "# The names in the file are not read here, and the names in the other\n"
+            "# one are.   \n"
+            "x=1\n"),
+        "a phrase a table cell has no room for": (
+            "# The inputs:\n"
+            "#   mode    the file that the tool reads there is not `tool run --verbose --width 72 --check --depth 12 all`\n"
+            "#   label   the file that the tool reads there is not `tool run --verbose --width 72 --check --depth 12 on`\n"
+            "x=1\n",
+            "# The inputs:\n"
+            "#   mode    the file that the tool reads there is\n"
+            "#           not `tool run --verbose --width 72 --check --depth 12 all`\n"
+            "#   label   the file that the tool reads there\n"
+            "#           is not `tool run --verbose --width 72 --check --depth 12 on`\n"
+            "x=1\n"),
         "rule characters inside a code span": (
-            "# The hook reads the patch text, and a value that is not patch text does not match the `*** ... File:` "
-            "line.\n"
+            "# The clerk sorts each letter by hand, and a letter without a stamp does not carry the `*** ... Paid:` "
+            "mark.\n"
             "x=1\n"
             "# ── A banner that stays ──────\n"
             "# A paragraph after the banner.\n",
-            "# The hook reads the patch text, and a value that is not patch text does\n"
-            "# not match the `*** ... File:` line.\n"
+            "# The clerk sorts each letter by hand, and a letter without a stamp\n"
+            "# does not carry the `*** ... Paid:` mark.\n"
             "x=1\n"
             "# ── A banner that stays ──────\n"
             "# A paragraph after the banner.\n"),
@@ -419,10 +573,16 @@ class FillMarkdownBreaks(unittest.TestCase):
     CASES = {
         "a dash the next unit is too wide to follow": (
             "Examples: `host    port` -- `ssh -p 2222 example.org`.",
-            ["Examples: `host    port`", "-- `ssh -p 2222 example.org`."]),
+            ["Examples:", "`host    port` --", "`ssh -p 2222 example.org`."]),
         "a dash that ends the paragraph": (
             "Examples: `host    port` --",
-            ["Examples: `host    port` --"]),
+            ["Examples:", "`host    port` --"]),
+        "a dash that ends a paragraph of one unit": (
+            "`tool run --all --quiet` --",
+            ["`tool run --all --quiet` --"]),
+        "a dash with room before it and not after it": (
+            "Examples of the `host` -- `ssh -p 22 example.org`.",
+            ["Examples", "of the `host` --", "`ssh -p 22 example.org`."]),
         "a dash with a word after it": (
             "Examples: `host    port` -- as shown",
             ["Examples: `host    port`", "-- as shown"]),
@@ -431,12 +591,366 @@ class FillMarkdownBreaks(unittest.TestCase):
     def test_a_dash_is_not_left_on_a_line_of_its_own(self):
         """Markdown reads `--` alone under a line of a paragraph as the underline of a heading."""
         filler = load("fill-markdown.py")
-        rules = filler.Rules(filler.tie_words(), filler.code_span_pattern(CHECKER_STUB))
+        rules = filler.read_rules(CHECKER_STUB)
         for shape, (given, expected) in self.CASES.items():
             with self.subTest(shape):
                 lines, _ = filler.reflow([given], 24, rules)
                 self.assertEqual(lines, expected)
                 self.assertEqual(filler.reflow(lines, 24, rules)[0], expected, "a second fill changed it")
+
+
+
+def phrase_cases():
+    """Each case of `PhraseBreaks`, as its text, the width of a page and the lines a fill leaves."""
+    subject = "The names in the file"
+
+    # At 29 columns the line has room for the subject and any one of these words, and not for the word after it.
+    ties = ("not", "no", "never", "cannot", "neither", "without", "except", "unless", "until", "if", "only", "than",
+            "whether")
+    contractions = ("don't", "DON'T", "doesn’t", "Can't", "won't,")
+    marked = ("**not**", "_not_", "(not", "\"not\"", "“not”", "‘not’", "**not", "not,", "NOT", "(the", "**of**")
+    for word in ties + contractions + marked:
+        yield f"{subject} {word} followed here", 29, [subject, f"{word} followed here"]
+    for word in ("not.", "**not.**", "(not.)", "not?", "don't.", "knot", "n't", "`not`"):
+        yield f"{subject} {word} Followed here", 30, [f"{subject} {word}", "Followed here"]
+
+    # At 28 the line has room for the subject and a verb.
+    verbs = ("am", "is", "are", "was", "were", "be", "been", "has", "have", "had", "do", "does", "did", "can", "could",
+             "may", "might", "must", "shall", "should", "will", "would")
+    pairs = [f"{verb} not" for verb in (*verbs, "need")] + [f"is {word}" for word in ("no", "never", "neither", "only")]
+    pairs += ["IS NOT", "is **never**", "**is** not", "(is not", "“is” not", "is not,", "is not)", "is (not",
+              "are not only"]
+    for pair in pairs:
+        yield f"{subject} {pair} read here", 28, [subject, f"{pair} read here"]
+    for word, rest in (("is,", "not one here"), ("is)", "not one here"), ("is:", "not one here"),
+                       ("read", "not one here"), ("is", "read whole here"), ("need", "no more here"),
+                       ("need", "only one here"),
+                       ("is", "`not` one here"), ("is", "`not set` here"), ("`is`", "not one here")):
+        yield f"{subject} {word} {rest}", 28, [f"{subject} {word}", rest]
+    yield "The names of the `file is` not one here", 28, ["The names of the `file is`", "not one here"]
+
+    # One column at a time, to where the span alone passes the column: the verb is left behind, and the tie word is not.
+    span = "`tool run --verbose`"
+    for tail in ([], ["after it here"]):
+        text = " ".join(["The file is not", span, *tail])
+        with_verb, with_tie = len(f"is not {span}"), len(f"not {span}")
+        yield text, with_verb, ["The file", f"is not {span}", *tail]
+        for width in (with_verb - 1, with_tie, with_tie - 1, len(span), len(span) - 1):
+            yield text, width, ["The file is", f"not {span}", *tail]
+    for width in (len(f"Not {span}"), len(f"Not {span}") - 1, len(span) - 1):
+        yield f"Not {span} here", width, [f"Not {span}", "here"]
+    yield f"Is not {span} here", len(f"Is not {span}"), [f"Is not {span}", "here"]
+    yield f"Is not {span} here", len(f"Is not {span}") - 1, ["Is", f"not {span}", "here"]
+    yield "The file that is not read", len("that is not read"), ["The file", "that is not read"]
+    # A chain of two pairs parts the fewest it can, and a comment's last line of one word is not read by a second fill.
+    yield 'It can only be "no".', 11, ["It", "can only be", '"no".']
+    yield "file is not is not file", 9, ["file", "is not is", "not file"]
+    yield "Just ``a ` b`` ends", 8, ["Just", "``a ` b``", "ends"]
+    # Emacs, filling by its own rules, does not end a line on a sentence one space follows.
+    yield "It works. More text follows now.", 12, ["It works.", "More text", "follows now."]
+    # A tab inside a span is one column, wherever the line it moves to starts.
+    yield "This is not `x\ty`", 16, ["This", "is not `x\ty`"]
+    yield "The file that is not read", len("that is not read") - 1, ["The file", "that is", "not read"]
+
+
+# The units of a generated paragraph, each with what it is. The oracle reads these marks and not the fillers' lists.
+UNITS = {"file": "", "directories": "", "last": "", "words": "", "a.": "", "is": "verb", "must": "verb",
+         "the": "tie", "of": "tie", "don't": "tie", "not": "negation", "only": "negation",
+         "`tool run`": "", "`tool run --all --quiet`": ""}
+PAGE_UNITS = {**UNITS, "+": "block", "--": "dash"}
+
+
+def paragraphs(units, count: int, seed: int):
+    """`count` short paragraphs of `units`, the same ones on every run, each with a width."""
+    source = random.Random(seed)
+    for _ in range(count):
+        words = [source.choice(["file", "directories"]), *source.choices(list(units), k=source.randint(2, 7))]
+        yield words, source.randint(8, 30)
+
+
+def layout_cost(lines, width: int, page: bool):
+    """How far `lines`, each a list of units, are from the order the fillers state, the strongest rule first:
+    the forbidden breaks, the columns past the width, the verbs parted from their negation, and the lines' lengths,
+    where a longer line before a shorter one is better."""
+    forbidden, parted = 0, 0
+    for above, below in zip(lines, lines[1:]):
+        last, first = PAGE_UNITS[above[-1]], PAGE_UNITS[below[0]]
+        # On a page, one `--` alone is a heading's underline and more of them are a thematic break.
+        forbidden += last in ("tie", "negation") or first == "block" or (page and set(below) == {"--"})
+        parted += last == "verb" and first == "negation"
+    lengths = [len(" ".join(line)) for line in lines]
+    return forbidden, sum(max(0, length - width) for length in lengths), parted, [-length for length in lengths]
+
+
+def best_cost(words, width: int, page: bool):
+    """The least cost over every way to break `words` into lines."""
+    layouts = []
+    for choice in range(2 ** (len(words) - 1)):
+        lines = [[words[0]]]
+        for index, word in enumerate(words[1:]):
+            if choice >> index & 1:
+                lines.append([word])
+            else:
+                lines[-1].append(word)
+        layouts.append(layout_cost(lines, width, page))
+    return min(layouts)
+
+
+def as_units(lines, words):
+    """The filled `lines` as lists of units, `words` being the units in order; None where a line does not hold them."""
+    remaining, out = list(words), []
+    for line in lines:
+        out.append([])
+        while remaining and " ".join(out[-1]) != line:
+            out[-1].append(remaining.pop(0))
+        if " ".join(out[-1]) != line:
+            return None
+    return None if remaining else out
+
+
+class PhraseBreaks(unittest.TestCase):
+    """Where the fillers break a line beside a tie word, an auxiliary verb and a code span. Each fill is run a second
+    time, which must leave the lines as the first left them."""
+
+    def test_a_page(self):
+        """Each case as a paragraph, and under each prefix a page has, which counts on every line."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for text, width, paragraph in phrase_cases():
+            for first, cont in (("", ""), ("- ", "  "), ("> ", "> "), ("> > ", "> > ")):
+                expected = [(cont if index else first) + line for index, line in enumerate(paragraph)]
+                with self.subTest(first + text, width=width):
+                    lines, _ = filler.reflow([first + text], width + len(first), rules)
+                    self.assertEqual(lines, expected)
+                    self.assertEqual(filler.reflow(lines, width + len(first), rules)[0], expected,
+                                     "a second fill changed it")
+
+    def filled_comments(self, texts, width: int):
+        """The lines the comment filler leaves of each text, after one fill and after a second. A comment is filled
+        at two columns more, which its `# ` takes."""
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        path = scratch / "comments.sh"
+        path.write_text("x=1\n".join(f"# {text}\n" for text in texts), encoding="utf-8")
+        for attempt in ("the first fill", "the second fill"):
+            subprocess.run(["bash", str(FORMATTERS / "fill-comments.sh"), "--width", str(width + 2), "--", str(path)],
+                           check=True, capture_output=True)
+            comments = path.read_text(encoding="utf-8").split("x=1\n")
+            self.assertEqual(len(comments), len(texts))
+            self.assertEqual({line[:2] for comment in comments for line in comment.splitlines()}, {"# "})
+            yield attempt, [[line[2:] for line in comment.splitlines()] for comment in comments]
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_a_comment(self):
+        by_width: dict = {}
+        for text, width, expected in phrase_cases():
+            by_width.setdefault(width, []).append((text, expected))
+        for width, cases in by_width.items():
+            for attempt, comments in self.filled_comments([text for text, _ in cases], width):
+                for (text, expected), lines in zip(cases, comments):
+                    with self.subTest(text, width=width, attempt=attempt):
+                        self.assertEqual(lines, expected)
+
+    def assert_best(self, lines, words, width: int, page: bool):
+        units = as_units(lines, words)
+        self.assertIsNotNone(units, lines)
+        self.assertEqual(layout_cost(units, width, page), best_cost(words, width, page), lines)
+
+    def test_no_other_layout_of_a_page_paragraph_is_better(self):
+        """Every way to break a short paragraph is tried, by rules written apart from the filler's."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for words, width in paragraphs(PAGE_UNITS, 4000, seed=1):
+            with self.subTest(" ".join(words), width=width):
+                lines, _ = filler.reflow([" ".join(words)], width, rules)
+                self.assert_best(lines, words, width, page=True)
+                self.assertEqual(filler.reflow(lines, width, rules)[0], lines, "a second fill changed it")
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_no_other_layout_of_a_comment_paragraph_is_better(self):
+        """As for a page, and the two fillers write the same lines."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for width in (12, 19, 27):
+            cases = [words for words, _ in paragraphs(UNITS, 250, seed=width)]
+            for attempt, comments in self.filled_comments([" ".join(words) for words in cases], width):
+                for words, lines in zip(cases, comments):
+                    with self.subTest(" ".join(words), width=width, attempt=attempt):
+                        self.assert_best(lines, words, width, page=False)
+                        self.assertEqual(filler.reflow([" ".join(words)], width, rules)[0], lines)
+
+    # What each width would break by the shared rules puts a dash alone or a marker first on a line of the page.
+    ON_A_PAGE = (
+        ("The total number of entries left in the queue after the last operation is not 1 + 2 but 12.", 79,
+         ["The total number of entries left in the queue after the last operation", "is not 1 + 2 but 12."]),
+        ("It is not x -- the file", 8, ["It is", "not x --", "the file"]),
+        ("- + file directories words", 18, ["- + file", "  directories", "  words"]),
+        ("--- is not x", 8, ["--- is", "not x"]),
+        ("- --- is not x", 10, ["- --- is", "  not x"]),
+        ("-- -- abc", 8, ["--", "-- abc"]),
+        ("- - - x y", 5, ["- - - x", "  y"]),
+        ("> [!NOTE] is not set.", 13, ["> [!NOTE] is", "> not set."]),
+        ("file not file -- directories", 10, ["file", "not file --", "directories"]),
+        ("file is not file -- directories", 11, ["file is", "not file --", "directories"]),
+        ("It is not x # y", 8, ["It is", "not x #", "y"]),
+        ("It is not XML <?x?> text", 10, ["It is", "not XML <?x?>", "text"]),
+        ("It is not XML [a]: x", 10, ["It is", "not XML [a]:", "x"]),
+    )
+
+    def test_a_break_does_not_turn_the_text_of_a_page_into_another_block(self):
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for text, width, expected in self.ON_A_PAGE:
+            with self.subTest(text):
+                lines, _ = filler.reflow([text], width, rules)
+                self.assertEqual(lines, expected)
+                self.assertEqual(filler.reflow(lines, width, rules)[0], expected, "a second fill changed it")
+
+    MARKERS = ("#", "######", "-", "*", "+", "1.", "1)", ">", "|", "```", "~~~", "***", "---", "* * *", "- - -",
+               "-- --", "--", "===", "<!-- y -->", "<!x>", "<?x?>", "<a", "</a>", "[y]:", "[!NOTE]")
+
+    def test_a_marker_in_the_text_is_not_read_back_as_a_block(self):
+        """The first paragraph is filled alone, and the page is read again: the same paragraphs, each word in them."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+
+        def paragraphs_of(page):
+            return [(first, filler.join_run_lines(text)) for _, _, first, _, text in filler.runs(page)]
+
+        for marker in self.MARKERS:
+            for text in (f"It is not x {marker} y", f"It is not x {marker}", f"{marker} is not x", f"{marker} x y z"):
+                for prefix in ("", "- ", "> "):
+                    page = [prefix + text, "", "The paragraph after it."]
+                    for width in range(4, 20):
+                        with self.subTest(prefix + text, width=width):
+                            filled, _ = filler.reflow(page, width, rules, [(1, 1)])
+                            self.assertEqual(paragraphs_of(filled), paragraphs_of(page), filled)
+
+    def test_a_fill_neither_makes_nor_breaks_an_ignore_marker(self):
+        """The marker takes its line out of the paragraph and out of the check. A paragraph a fill would make one
+        in stays as written, and so does a line that has one, a list item's first line included."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for page in (["A long text here prose-check:", "ignore next words"],
+                     ["`prose-check:", "ignore` in a span"],
+                     ["- An item. <!-- prose-check:", "  ignore --> next words"],
+                     ["A long text here with its own prose-check: ignore", "next words"],
+                     ["- An item with its own. <!-- prose-check: ignore -->"],
+                     ["> A quote with its own. <!-- prose-check: ignore -->"]):
+            for width in (19, 79):
+                with self.subTest(page[0], width=width):
+                    self.assertEqual(filler.reflow(page, width, rules)[0], page)
+        item = ["- An item with its own. <!-- prose-check: ignore -->", "  The rest of the item is filled on its own."]
+        self.assertEqual(filler.reflow(item, 30, rules)[0],
+                         [item[0], "  The rest of the item is", "  filled on its own."])
+
+    def test_a_line_end_that_keeps_the_text_from_being_a_block_stays(self):
+        """Joined, the two lines of each would be the definition of a link."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        for page in (["[x", "y]: z"], ["> [x", "> y]: z"], ["- [x", "  y]: z"]):
+            with self.subTest(page[0]):
+                self.assertEqual(filler.reflow(page, 79, rules)[0], page)
+        self.assertEqual(filler.reflow(["[one", "two]: rest here"], 9, rules)[0], ["[one", "two]:", "rest here"])
+        # The `--` may not stand alone, and joined to the line before it the item would hold another: no way is left.
+        page = ["- -", "  --"]
+        self.assertEqual(filler.reflow(page, 79, rules), (page, 0))
+
+    def test_words_no_line_may_start_on_are_passed_over(self):
+        """Each `+` would open a list, so the text before the last word is one line. It is found without reading
+        a line for every pair of them, which takes minutes for a few thousand."""
+        filler = load("fill-markdown.py")
+        read = []
+        opens_block = filler.opens_block
+        filler.opens_block = lambda line: read.append(line) or opens_block(line)
+        text = "head " + "+ " * 300 + "end"
+        lines, _ = filler.reflow([text], 79, filler.read_rules(CHECKER_STUB))
+        self.assertEqual(lines, [text[:-4], "end"])
+        self.assertLess(len(read), 300)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_filling_a_comment_by_hand_gives_the_lines_of_a_batch_run(self):
+        """`M-q` in an editor, in every fixed case, with the editor's own setting for the space after a sentence."""
+        by_width: dict = {}
+        for text, width, expected in phrase_cases():
+            by_width.setdefault(width, []).append((text, expected))
+        by_width[40] = [("The first sentence is here.  The second one follows it, and it is not a short one.",
+                         ["The first sentence is here. The second", "one follows it, and it is not a short", "one."])]
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        for width, cases in by_width.items():
+            (scratch / f"{width}.sh").write_text("x=1\n".join(f"# {text}\n" for text, _ in cases), encoding="utf-8")
+        fill = ("(dolist (file (directory-files default-directory t \"sh$\"))"
+                " (with-current-buffer (find-file-noselect file)"
+                " (setq fill-column (+ 2 (string-to-number (file-name-base file))))"
+                " (while (re-search-forward \"^# .\" nil t) (fill-paragraph) (re-search-forward \"^x=1\" nil 1))"
+                " (save-buffer)))")
+        subprocess.run(["emacs", "--batch", "-Q", "-l", str(FORMATTERS / "emacs" / "ai-tools-fill.el"), "--eval", fill],
+                       check=True, capture_output=True, cwd=scratch)
+        for width, cases in by_width.items():
+            filled = (scratch / f"{width}.sh").read_text(encoding="utf-8").split("x=1\n")
+            for (text, expected), comment in zip(cases, filled):
+                with self.subTest(text, width=width):
+                    self.assertEqual(comment.splitlines(), [f"# {line}" for line in expected])
+
+    def filled_by_hand(self, name: str, text: str, column: int, line: int, at: int) -> str:
+        """`text` as a file of the name, after the key `M-q` with point on the line, at the column `at` of it."""
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        path = scratch / name
+        path.write_text(text, encoding="utf-8")
+        fill = (f"(with-current-buffer (find-file-noselect {json.dumps(str(path))}) (setq fill-column {column})"
+                f" (forward-line {line - 1}) (move-to-column {at})"
+                " (call-interactively (key-binding (kbd \"M-q\"))) (save-buffer))")
+        subprocess.run(["emacs", "--batch", "-Q", "-l", str(FORMATTERS / "emacs" / "ai-tools-fill.el"), "--eval", fill],
+                       check=True, capture_output=True)
+        return path.read_text(encoding="utf-8")
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_filling_by_hand_takes_the_paragraph_at_point_and_no_other_text(self):
+        text = "The names in the file are read in the order of the page"
+        filled = ["The names in the file are read", "in the order of the page."]
+        for name in ("a.sh", "b.py", "c.conf"):
+            for at in (4, 5, 6, 20):  # before the marker, on it, after it, and in the text
+                with self.subTest(name, at=at):
+                    given = f"x = 1\n    # {text}.\ny = 1\n    # {text}.\n"
+                    self.assertEqual(self.filled_by_hand(name, given, 36, 2, at), given.replace(
+                        f"    # {text}.\n", "".join(f"    # {line}\n" for line in filled), 1))
+        for name, given, line, expected in (
+                ("lisp.el", f";; {text}.\n(x)\n", 1, "".join(f";; {line}\n" for line in filled) + "(x)\n"),
+                ("span.el", ";; The names in the file are `read once` here.\n(x)\n", 1,
+                 ";; The names in the file are\n;; `read once` here.\n(x)\n"),
+                ("contract.sh", "# The names in it.\n# args:  the names\n# More of it.\n", 2, None),
+                ("blank.sh", "# The names in it.\n#\n# args:  the names\n", 2, None),
+                ("quoted.sh", f'x="a\n# {text}.\ny=1\nz=1"\n', 2, None)):
+            with self.subTest(name):
+                self.assertEqual(self.filled_by_hand(name, given, 36, line, 5), expected or given)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_a_line_that_is_no_comment_of_the_language_is_left_to_the_editor(self):
+        """In a shell file the second line of this is a contract and stays. A text file has no comments."""
+        given = "# The names in it.\n# args:  the names\n"
+        self.assertEqual(self.filled_by_hand("names.sh", given, 60, 2, 5), given)
+        self.assertNotEqual(self.filled_by_hand("names.txt", given, 60, 2, 5), given)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_filling_a_marked_region_by_hand_is_left_to_the_editor(self):
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        path = scratch / "a.sh"
+        path.write_text("# One name.\n# args:  two names\n", encoding="utf-8")
+        fill = (f"(with-current-buffer (find-file-noselect {json.dumps(str(path))}) (transient-mark-mode 1)"
+                " (push-mark (point-min) t t) (goto-char (1- (point-max))) (fill-paragraph nil t) (save-buffer))")
+        subprocess.run(["emacs", "--batch", "-Q", "-l", str(FORMATTERS / "emacs" / "ai-tools-fill.el"), "--eval", fill],
+                       check=True, capture_output=True)
+        self.assertNotIn("\n# args:", path.read_text(encoding="utf-8"))
+
+    def test_a_page_reads_a_code_span_as_one_unit(self):
+        """In a comment the last word of a span is read as prose, by the filler as by the checker."""
+        filler = load("fill-markdown.py")
+        text = "The names in `option not` followed here"
+        lines, _ = filler.reflow([text], 28, filler.read_rules(CHECKER_STUB))
+        self.assertEqual(lines, ["The names in `option not`", "followed here"])
 
 
 class Format(unittest.TestCase):
@@ -506,11 +1020,9 @@ class Format(unittest.TestCase):
         completed = self.run_format("--files")
         self.assertEqual(self.page.read_text(encoding="utf-8"), self.FIRST_FILLED, completed.stdout)
 
-    # `the` opens the second line and the unit after it is wider than the column, so a fill leaves the word there alone;
-    # an anchor line is one a fill does not wrap.
-    TIE = ("The first paragraph of the page runs on past the columns this page is given, the `" + "command " * 10
-           + "` in it.\n")
-    TIE_FINDING = re.compile(r"^page\.md:2: tie-ending \[the\] -- .*\n    the$", re.M)
+    # An anchor line is one a fill leaves as written.
+    TIE = '<a id="there"></a>The first caption ends its line on the\nword that the next line completes.\n'
+    TIE_FINDING = re.compile(r"^page\.md:1: tie-ending \[the\] -- .*\n    <a id=.*on the$", re.M)
     WIDE = '<a id="here"></a>**A caption that runs on past the column this page is given, and is not wrapped.**\n'
 
     def test_the_closing_check_counts_each_kind_of_finding(self):
@@ -527,9 +1039,72 @@ class Format(unittest.TestCase):
                 self.assertEqual(bool(self.TIE_FINDING.search(completed.stdout)), bool(tie_endings), completed.stdout)
                 self.assertNotIn("register-verb", completed.stdout)
 
+    # Each paragraph holds a link or a span too wide to share a line with the tie word before it.
+    TIE_BEFORE_A_LINK = (
+        ("The museum keeps its opening hours up to date on the [visitor page][hour],",
+         "revised again, printed",
+         "at [https://example.org/harbour/museum/rooms/upper-floor/maps/of-the-coasts][h2]."),
+        ("One key opens each of the two sheds behind the garden wall: the larger",
+         "`shed-with-the-green-doors`,",
+         "from [the-garden](https://example.org/harbour/museum/rooms/upperss),",
+         "which `head-keeper` looks after, and `shed-by-the-water`, where the crew",
+         "who dig, mow and weed keep boots,",
+         "from [garden-tools](https://example.org/harbour/museum/rooms/upper-floor/mapss),",
+         "which no visitor here asks about."),
+        ("**Boats and oars are lent by the harbour office, one set to each cottage.**",
+         "A boat, say",
+         "as [`heron`](https://example.org/harbour/museum/rooms/upper-floor/maps/of-thes),",
+         "is a light one; rowing it out does not change what the other crew can use."),
+        ("[the-long-answer](NOTES.md#the-long-answer), and a story which goes with it is",
+         "the [`history-of-the-lighthouse`](https://example.org/harbour/museum/rooms/upper-floor/"
+         "maps/of-the-coast/and/the-islands/drawn-by-hand/hars)",
+         "part of the island set"),
+    )
+
+    def test_a_page_keeps_a_tie_word_with_a_link_too_wide_for_the_line(self):
+        """The checker does not measure a page's line of two units, so the run is clean."""
+        filled = "\n\n".join("\n".join(lines) for lines in self.TIE_BEFORE_A_LINK) + "\n"
+        self.page.write_text("\n\n".join(" ".join(lines) for lines in self.TIE_BEFORE_A_LINK) + "\n", encoding="utf-8")
+        for attempt in ("the first fill", "the second fill"):
+            completed = self.run_format("page.md")
+            self.assertEqual(self.page.read_text(encoding="utf-8"), filled, attempt)
+            self.assertEqual(completed.returncode, 0, completed.stdout)
+            self.assertIn("0 over-width line(s) left, 0 tie ending(s) left", completed.stdout)
+
+    def test_a_quote_mark_or_a_list_marker_counts_as_a_unit_of_the_line_it_opens(self):
+        """The checker measures a line of three units, so only a line of the text alone, or under spaces, passes."""
+        span = "`" + "x" * 76 + "`"
+        for text, over_width in ((f"The name is not {span}.\n", 0), (f"- The name is not {span}.\n", 0),
+                                 (f"> not {span}\n", 1), (f"- not {span}\n", 1)):
+            with self.subTest(text):
+                self.page.write_text(text, encoding="utf-8")
+                completed = self.run_format("page.md")
+                self.assertIn(f"{over_width} over-width line(s) left, 0 tie ending(s) left", completed.stdout)
+                self.assertEqual(completed.returncode, over_width, completed.stdout)
+
+    def test_a_dash_that_closes_a_line_leaves_the_verb_behind(self):
+        above, below = "`" + "a" * 70 + "`", "`" + "b" * 73 + "`"
+        self.page.write_text(f"The file is not {above} -- the {below}\n", encoding="utf-8")
+        completed = self.run_format("page.md")
+        self.assertEqual(self.page.read_text(encoding="utf-8"), f"The file is\nnot {above} --\nthe {below}\n")
+        self.assertEqual(completed.returncode, 0, completed.stdout)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_a_comment_keeps_the_tie_word_and_the_checker_reports_the_width(self):
+        """A comment is read as written, so its line is measured however few units it holds."""
+        span = "`" + "x" * 114 + "`"
+        source = self.repo / "tool.sh"
+        source.write_text(f"# The signature is not {span} here.\nx=1\n", encoding="utf-8")
+        completed = self.run_format("tool.sh")
+        self.assertEqual(source.read_text(encoding="utf-8"),
+                         f"# The signature is\n# not {span}\n# here.\nx=1\n")
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        self.assertIn("tool.sh:2: comment-width [122>120]", completed.stdout)
+        self.assertIn("1 over-width line(s) left, 0 tie ending(s) left", completed.stdout)
+
     def test_with_no_file_named_the_closing_check_answers_for_the_edit(self):
         """The commit holds a tie ending and an over-width line a fill leaves; the edit adds a paragraph beside them."""
-        committed_page = self.TIE.replace("given, the `", "given,\nthe\n`") + "\n" + self.WIDE
+        committed_page = self.TIE + "\n" + self.WIDE
         self.page.write_text(committed_page, encoding="utf-8")
         subprocess.run(["git", "-C", str(self.repo), "commit", "-qam", "held"], check=True, capture_output=True)
         self.page.write_text(committed_page + "\n" + self.FIRST, encoding="utf-8")
@@ -547,7 +1122,7 @@ class Format(unittest.TestCase):
         completed = self.run_format()
         self.assertEqual(completed.returncode, 1, completed.stdout)
         self.assertIn("new.md:1: document-width", completed.stdout)
-        self.assertIn("page.md:8: tie-ending [the]", completed.stdout)
+        self.assertIn("page.md:6: tie-ending [the]", completed.stdout)
         self.assertIn("1 over-width line(s) left, 1 tie ending(s) left", completed.stdout)
 
     def test_in_a_repository_without_a_commit_the_closing_check_reads_whole_files(self):
