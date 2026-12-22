@@ -25,6 +25,8 @@ has no default, since the checker ships inside the `ai-tools-technical-docs` ski
 names the copy it pins), since a span holds a literal -- a
 command line, an owner and mode, a flag with its operand -- that `grep` finds only on one line;
 a span wider than the column runs the line over on its own, as the checker's width rule expects.
+A span also keeps the spaces and tabs it was written with; outside one, a run of them becomes one
+space.
 
 Left as written, because a line break inside is intentional: YAML frontmatter; a fenced block,
 closed only by its own character at its own length or longer, so a nested fence holds; an HTML
@@ -105,8 +107,9 @@ def code_span_pattern(checker_path: pathlib.Path) -> Pattern[str]:
 def units(text: str, span: Pattern[str]) -> list[str]:
     """`text`'s whitespace-separated words, with the words of one code span joined into a unit.
 
-    A break falls only between units, so a span stays on one line; its inner whitespace is
-    joined as the words around it are, one space, which is what the gate's token stream reads.
+    A break falls only between units, so a span stays on one line. A unit keeps the whitespace
+    `text` holds inside the span, since a span is a literal: `wrap()` puts one space between units
+    and does not read inside one.
     """
     spans = [(match.start(), match.end()) for match in span.finditer(text)]
     out: list[str] = []
@@ -115,7 +118,7 @@ def units(text: str, span: Pattern[str]) -> list[str]:
         inside = previous is not None and any(
             start < word.start() and end > previous for start, end in spans)
         if inside:
-            out[-1] = out[-1] + " " + word.group(0)
+            out[-1] += text[previous:word.end()]
         else:
             out.append(word.group(0))
         previous = word.end()
@@ -257,6 +260,16 @@ def runs(source: list[str]) -> Iterator[tuple[int, int, str, str, list[str]]]:
             index = end
 
 
+def join_run_lines(lines: list[str]) -> str:
+    """A run's lines as one line of text, with one space where each line ended.
+
+    The whitespace at a line's ends is dropped: its indent, which Markdown drops as well, and what
+    stands before the line end, so a code span split over two lines comes out holding one space at
+    the split.
+    """
+    return " ".join(line.strip(" \t") for line in lines)
+
+
 def reflow(source: list[str], width: int, rules: Rules,
            ranges: list[tuple[int, int]] | None = None) -> tuple[list[str], int]:
     """`source` (a list of lines) reflowed at `width`; returns (lines, blocks filled)."""
@@ -265,7 +278,7 @@ def reflow(source: list[str], width: int, rules: Rules,
     for start, end, first, cont, text in runs(source):
         out.extend(source[index:start])
         if touches(start, end, ranges):
-            out.extend(wrap(units(" ".join(text), rules.span), first, cont, width, rules.ties))
+            out.extend(wrap(units(join_run_lines(text), rules.span), first, cont, width, rules.ties))
             filled += 1
         else:
             out.extend(source[start:end])

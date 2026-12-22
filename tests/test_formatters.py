@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 """Drives the formatters: the reflow gate over a scratch repository, a page and a shell file in turn, the table
-aligner's block boundaries over strings and files, and, where Emacs is installed, the comment filler over one shape
-per file.
+aligner's block boundaries over strings and files, the Markdown filler over the code spans of a page, and, where Emacs
+is installed, the comment filler over one shape per file.
 
 `formatters/verify-reflow.py` is run as a command, since its exit status is what a reflow commit is gated on;
 `formatters/align-tables.py` is imported for `realign()` and run once as a command; `formatters/fill-comments.sh` is run
-as a command over each file.
+as a command over each file. A formatter that reads the checker is given `checker_stub.py`.
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ import unittest
 TESTS = pathlib.Path(__file__).resolve().parent
 REPOSITORY = TESTS.parent
 FORMATTERS = REPOSITORY / "formatters"
+CHECKER_STUB = TESTS / "checker_stub.py"
 sys.path.insert(0, str(FORMATTERS))
 
 
@@ -358,6 +359,56 @@ class FillComments(unittest.TestCase):
                 self.assertEqual(path.read_text(encoding="utf-8"), expected or given)
                 self.fill(path)
                 self.assertEqual(path.read_text(encoding="utf-8"), expected or given, "a second run changed it")
+
+
+class FillMarkdown(unittest.TestCase):
+    """`formatters/fill-markdown.py` at 79 columns over the code spans of a page. Each fill is run a second time,
+    which must leave the file as the first left it."""
+
+    TAIL = " and then the paragraph runs on past the column that this fill is given to it.\n"
+    CASES = {
+        "a span keeps two spaces": (
+            "The table shows `x  y` in a cell," + TAIL,
+            "The table shows `x  y` in a cell, and then the paragraph runs on past\n"
+            "the column that this fill is given to it.\n"),
+        "a span keeps a tab, and spaces beside punctuation": (
+            "The rows are `a\tb,  c.` and `;   (d)`," + TAIL,
+            "The rows are `a\tb,  c.` and `;   (d)`, and then the paragraph runs on past\n"
+            "the column that this fill is given to it.\n"),
+        "a span moved to the next line keeps its spaces": (
+            "A paragraph whose first line is full up to the place where the span named `x   y` stands.\n",
+            "A paragraph whose first line is full up to the place where the span named\n"
+            "`x   y` stands.\n"),
+        "a span that holds a backtick": (
+            "The page writes ``a `  b`` in a cell," + TAIL,
+            "The page writes ``a `  b`` in a cell, and then the paragraph runs on past\n"
+            "the column that this fill is given to it.\n"),
+        "a split span holds one space where the line ended": (
+            "- The item names `tool \n"
+            "  list  all` in a list.\n"
+            "\n"
+            "> The quote names `tool\n"
+            ">  list` in a quote.\n",
+            "- The item names `tool list  all` in a list.\n"
+            "\n"
+            "> The quote names `tool list` in a quote.\n"),
+        "spaces outside a span become one": (
+            "Two  spaces, `one  span`,   three spaces, and a ` that  opens no span.\n",
+            "Two spaces, `one  span`, three spaces, and a ` that opens no span.\n"),
+    }
+
+    def test_each_span(self):
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        for index, (shape, (given, expected)) in enumerate(self.CASES.items()):
+            with self.subTest(shape):
+                path = scratch / f"case{index}.md"
+                path.write_text(given, encoding="utf-8")
+                for attempt in ("the first fill", "the second fill"):
+                    status, _, stderr = run("fill-markdown.py", "--checker", str(CHECKER_STUB), "--width", "79", "--",
+                                            str(path))
+                    self.assertEqual((status, stderr), (0, ""))
+                    self.assertEqual(path.read_text(encoding="utf-8"), expected, attempt)
 
 
 class AlignTables(unittest.TestCase):
