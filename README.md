@@ -65,7 +65,7 @@ major and a new `format`.
 ## Formatters
 
 The formatters under `formatters/` reflow a repository's prose at the column
-the `prose-check.py` checker of the `ai-tools-technical-docs` skill names,
+the `prose-check.py` checker of the `ai-tools-technical-writing` skill names,
 and take that checker as `--checker <path>`:
 
 ```bash
