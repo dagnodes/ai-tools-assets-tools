@@ -21,6 +21,12 @@
 ;; carries (the commands a header shows), and every line `ai-tools-fill--skip-line-p' names.
 ;; A docstring is not a comment and is not read.
 ;;
+;; A paragraph a code span crosses into or out of is left as well, and reported: the span opens on
+;; a line the filler keeps, such as a contract line holding a column, and closes in the paragraph
+;; after it, or the other way round. Read without the kept line, the paragraph's backticks pair one
+;; off, so the prose between two spans is taken for a span and stays on one line. A span split
+;; between two lines of one paragraph is joined by the fill.
+;;
 ;; Three shapes are filled by rules of their own, each keeping its words in order:
 ;;
 ;; - A HANGING PARAGRAPH: a doc comment's contract head (`name <args> : text', or `-- text') and
@@ -240,6 +246,34 @@ RANGES is the marker list `ai-tools-fill--range-markers' builds; nil means every
       (seq-some (lambda (range) (and (< (marker-position (car range)) end)
                                      (> (marker-position (cdr range)) beg)))
                 ranges)))
+
+(defun ai-tools-fill--span-crossing-run (beg end prefix)
+  "The lines (OPENS . CLOSES) of a code span that crosses BEG or END, or nil.
+BEG and END bound a run of comment lines under PREFIX. The spans are paired from the start of the
+comment block the run stands in, which ends at a blank comment line, a fence marker, or a line
+under another prefix, so a line the filler keeps is read with the run beside it."
+  (save-match-data
+    (save-excursion
+      (let* ((neighbour-re (concat "^" (regexp-quote prefix) "[ \t]*[^ \t\n]"))
+             (in-block-p (lambda () (and (looking-at neighbour-re)
+                                         (not (looking-at ai-tools-fill--comment-fence)))))
+             (block-start beg)
+             (block-end end)
+             (crossing nil))
+        (goto-char beg)
+        (while (and (zerop (forward-line -1)) (funcall in-block-p))
+          (setq block-start (point)))
+        (goto-char end)
+        (while (and (not (eobp)) (funcall in-block-p))
+          (forward-line 1)
+          (setq block-end (point)))
+        (goto-char block-start)
+        (while (and (not crossing) (re-search-forward ai-tools-fill--code-span block-end t))
+          (let ((opens (match-beginning 0))
+                (closes (match-end 0)))
+            (when (or (< opens beg closes) (< opens end closes))
+              (setq crossing (cons (line-number-at-pos opens) (line-number-at-pos closes))))))
+        crossing))))
 
 (defconst ai-tools-fill--contract-head
   "\\`[A-Za-z_][^ \t]*\\(?: [^ \t]+\\)*? \\(?::\\|--\\) [^ \t]"
@@ -502,11 +536,13 @@ over it, which the closing width report names. The line is never wrapped."
       (forward-line 1))
     count))
 
-(defun ai-tools-fill-comments (&optional ranges)
+(defun ai-tools-fill-comments (&optional ranges report-split-span)
   "Fill every comment paragraph, column table and decorated header in the buffer at `fill-column'.
 With RANGES, a list of (FIRST . LAST) line-number pairs, fill only a paragraph meeting one,
-which is how `formatters/format.sh' fills what a diff touched. Returns the number of paragraphs,
-tables and headers filled. See the file header for what is left alone and for the shapes filled
+which is how `formatters/format.sh' fills what a diff touched. REPORT-SPLIT-SPAN is called
+with the line a code span opens on and the line it closes on, for each paragraph left as written
+because the span crosses its first or last line. Returns the number of paragraphs, tables
+and headers filled. See the file header for what is left alone and for the shapes filled
 by rules of their own."
   (let ((filled 0)
         (sentence-end-double-space nil)
@@ -572,12 +608,16 @@ by rules of their own."
                             hang))))
                 (when (and continuation (not drawn)
                            (ai-tools-fill--run-in-ranges beg (point) ranges))
-                  (let ((end (point-marker))
+                  (let ((crossing (ai-tools-fill--span-crossing-run beg (point) prefix))
+                        (end (point-marker))
                         (fill-prefix (concat prefix continuation)))
-                    (ai-tools-fill--join-run beg end)
-                    (fill-region beg end nil t)
-                    (goto-char end)
-                    (setq filled (1+ filled))))))
+                    (if crossing
+                        (when report-split-span
+                          (funcall report-split-span (car crossing) (cdr crossing)))
+                      (ai-tools-fill--join-run beg end)
+                      (fill-region beg end nil t)
+                      (goto-char end)
+                      (setq filled (1+ filled)))))))
           (forward-line 1))))
     filled))
 
@@ -585,6 +625,7 @@ by rules of their own."
   "Fill the comment paragraphs, column tables and decorated headers of FILE in place and save it.
 The mode and `fill-column' come from the file's extension and the repository's .dir-locals.el;
 WIDTH overrides the column, and RANGES confines the fill as in `ai-tools-fill-comments'.
+Reports each paragraph left because of a split code span, by the line the span opens on.
 Writes no backup and no lock file. FILE is read and written as UTF-8 with Unix line ends, so
 every byte a fill does not touch comes back as it was. A file-local variable is applied only
 where Emacs marks it safe and an `eval:' form never is: the text a formatter reads is not a place
@@ -601,7 +642,12 @@ fill, since the write would land where the link points."
     (with-current-buffer (find-file-noselect file)
       (let ((fill-column (or width fill-column))
             (require-final-newline nil))
-        (let ((count (ai-tools-fill-comments ranges)))
+        (let ((count (ai-tools-fill-comments
+                      ranges
+                      (lambda (open-line close-line)
+                        (message "fill-comments: %s:%d: a code span opens here and closes on line %d, \
+across a line the filler keeps; the paragraph is left as written until the span is on one line"
+                                 file open-line close-line)))))
           (when (buffer-modified-p)
             (save-buffer))
           (message "%s: %d comment paragraph(s) filled at %d columns" file count fill-column))))))

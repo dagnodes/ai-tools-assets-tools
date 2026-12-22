@@ -263,10 +263,89 @@ class FillComments(unittest.TestCase):
             None),
     }
 
-    def fill(self, path: pathlib.Path) -> None:
-        completed = subprocess.run(["bash", str(FORMATTERS / "fill-comments.sh"), "--width", "72", "--", str(path)],
-                                   capture_output=True, text=True)
+    # A contract line the filler keeps for its two-space gap opens a span the next line closes, and a later span
+    # follows. Filled on its own, the second line reads the prose between the two spans as a span and leaves it on one
+    # line.
+    SPLIT_SPAN = ("# print_run <verb>  -- print the command `tool run <verb>\n"
+                  "# [<option>...]`, which a reader pastes as one line, and which takes a `name` where the run was "
+                  "given one.\n"
+                  "print_run() { :; }\n")
+    NEIGHBOUR = "# A paragraph beside it runs past the column this fill is given, so the fill wraps it.\n"
+    NEIGHBOUR_FILLED = "# A paragraph beside it runs past the column this fill is given,\n# so the fill wraps it.\n"
+
+    def fill(self, path: pathlib.Path, *options: str) -> str:
+        """Fill `path` at 72 columns and return what the run reported."""
+        completed = subprocess.run(["bash", str(FORMATTERS / "fill-comments.sh"), "--width", "72", *options, "--",
+                                    str(path)], capture_output=True, text=True)
         self.assertEqual(completed.returncode, 0, completed.stderr)
+        return completed.stderr
+
+    def scratch_file(self, text: str) -> pathlib.Path:
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        path = scratch / "case.sh"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_a_paragraph_a_code_span_crosses_into_is_left_and_reported(self):
+        path = self.scratch_file(self.SPLIT_SPAN + "\n" + self.NEIGHBOUR)
+        report = self.fill(path)
+        self.assertEqual(path.read_text(encoding="utf-8"), self.SPLIT_SPAN + "\n" + self.NEIGHBOUR_FILLED)
+        self.assertIn(f"fill-comments: {path}:1: a code span opens here and closes on line 2", report)
+
+        path = self.scratch_file(self.SPLIT_SPAN + "\n" + self.NEIGHBOUR)
+        report = self.fill(path, "--lines", "2-2")
+        self.assertEqual(path.read_text(encoding="utf-8"), self.SPLIT_SPAN + "\n" + self.NEIGHBOUR)
+        self.assertIn(f"{path}:1: a code span opens here and closes on line 2", report)
+
+        report = self.fill(path, "--lines", "5-5")
+        self.assertEqual(path.read_text(encoding="utf-8"), self.SPLIT_SPAN + "\n" + self.NEIGHBOUR_FILLED)
+        self.assertNotIn("a code span opens here", report, "a paragraph outside the range was reported")
+
+    def test_a_span_is_followed_over_every_kept_line_between(self):
+        """A line of one option, which the filler keeps, stands between the line the span opens on and the paragraph."""
+        crossing = ("# print_run <verb>  -- print the command `tool run <verb>\n"
+                    "# --verbose\n"
+                    "# --name x`, which a reader pastes as one line, and which takes a `name` where the run was given "
+                    "one.\n")
+        path = self.scratch_file(crossing)
+        self.assertIn(f"{path}:1: a code span opens here and closes on line 3", self.fill(path))
+        self.assertEqual(path.read_text(encoding="utf-8"), crossing)
+
+    def test_a_paragraph_a_code_span_crosses_out_of_is_left_and_reported(self):
+        """The line after the paragraph is one word, which the filler keeps, and closes the span. The paragraph over it
+        grows by a line when it is filled, and the report names the line the span is on in the filled file."""
+        crossing = ("# The page names the command a reader runs once the first install is done, `tool\n"
+                    "# list`.\n")
+        path = self.scratch_file(self.NEIGHBOUR + "x=1\n" + crossing)
+        report = self.fill(path)
+        self.assertEqual(path.read_text(encoding="utf-8"), self.NEIGHBOUR_FILLED + "x=1\n" + crossing)
+        self.assertIn(f"{path}:4: a code span opens here and closes on line 5", report)
+
+    def test_a_span_that_closes_before_the_paragraph_does_not_hold_it_back(self):
+        kept_and_filled = {
+            "the span closes on the kept line": (
+                "# print_run <verb>  -- print the command `tool run <verb>`\n" + self.NEIGHBOUR,
+                "# print_run <verb>  -- print the command `tool run <verb>`\n" + self.NEIGHBOUR_FILLED),
+            "a blank comment line ends the block a backtick stands in": (
+                "# quote <text>  -- open the text with a ` character\n#\n" + self.NEIGHBOUR + "# A `name` ends it.\n",
+                "# quote <text>  -- open the text with a ` character\n#\n"
+                "# A paragraph beside it runs past the column this fill is given,\n"
+                "# so the fill wraps it. A `name` ends it.\n"),
+            "a fence ends the block": (
+                "# ```bash\n# printf '`'\n# ```\n" + self.NEIGHBOUR + "# A `name` ends it.\n",
+                "# ```bash\n# printf '`'\n# ```\n"
+                "# A paragraph beside it runs past the column this fill is given,\n"
+                "# so the fill wraps it. A `name` ends it.\n"),
+            "the span is split inside the paragraph": (
+                "# The page names `tool\n# list all` and then runs on past the column this fill is given to it.\n",
+                "# The page names `tool list all` and then runs on past the column this\n# fill is given to it.\n"),
+        }
+        for shape, (given, expected) in kept_and_filled.items():
+            with self.subTest(shape):
+                path = self.scratch_file(given)
+                self.assertNotIn("a code span opens here", self.fill(path))
+                self.assertEqual(path.read_text(encoding="utf-8"), expected)
 
     def test_each_shape(self):
         scratch = pathlib.Path(tempfile.mkdtemp())

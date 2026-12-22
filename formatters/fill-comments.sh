@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# Reflow the comment paragraphs of each file in place, with the hanging paragraphs, column tables and decorated
-# headers `formatters/emacs/ai-tools-fill.el` fills by rules of their own.
+# Reflow the comment paragraphs of each file in place, with the hanging paragraphs, column tables and decorated headers
+# `formatters/emacs/ai-tools-fill.el` fills by rules of their own.
 #
 # ```bash
 # bash formatters/fill-comments.sh [--width N] [--lines A-B,C-D] [--] <file>...
@@ -9,9 +9,10 @@
 #
 # Each paragraph is wrapped at `--width`, or at the column `.dir-locals.el` gives the file's mode, and no line ends
 # on a tie word (the `fill-nobreak-predicate` hook in `formatters/emacs/ai-tools-fill.el`, which also states what is
-# left as written). `--lines` names 1-based inclusive line ranges and fills only a paragraph meeting one. It is
-# the comment half of the formatter `formatters/format.sh` fronts, which passes the column and the ranges. Needs Emacs
-# and python3.
+# left as written). A paragraph a code span crosses into or out of is left as written and reported on stderr by the line
+# the span opens on, without a change to the exit status. `--lines` names 1-based inclusive line ranges and fills only
+# a paragraph meeting one. It is the comment half of the formatter `formatters/format.sh` fronts, which passes
+# the column and the ranges. Needs Emacs and python3.
 #
 # Each file is vetted through `formatters/text_file.py` before Emacs sees it: one that is not plain text -- a symlink,
 # a binary, a control or a bidi character -- is reported and left as it is, the others are filled, and the run exits 1.
