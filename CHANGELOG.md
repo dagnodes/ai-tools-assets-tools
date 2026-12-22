@@ -7,6 +7,13 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`format.sh` warns before it fills a named file whole.** A file named
+  on the command line has every paragraph filled, where a run with no file
+  named fills the paragraphs a diff touched. The run says so before it writes
+  the first of them.
+
 ### Fixed
 
 - **A comment paragraph a code span crosses into is left as written.** A doc
