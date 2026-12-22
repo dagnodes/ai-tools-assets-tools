@@ -19,9 +19,10 @@
 # The fillers are the ones beside this file.
 #
 # Scope: with no file, the paragraphs a diff touched -- `git diff -U0 HEAD` over the working tree and the index, each
-# filler filling only a block meeting an added line -- so the diff it produces is bounded by what was edited. `--files`
-# widens that to the whole of each changed file, `--all` to every tracked file, and a named file is filled whole,
-# the last two after a warning. The tree formatted is the repository of the current directory.
+# filler filling only a block meeting an added line -- so the diff it produces is bounded by what was edited, and a file
+# whose diff only removes lines is left. `--files` widens that to the whole of each changed file, `--all` to every
+# tracked file, and a named file is filled whole, the last two after a warning. The tree formatted is the repository
+# of the current directory.
 #
 # What it formats is the scope: each `--scope` names a path pattern the repository owns, matched against the path
 # from the repository root with `*` crossing a `/`, and with none given the scope is a page (`*.md`) and a source file's
@@ -160,14 +161,17 @@ main() {
             mapfile -d '' -t changed < <(git diff --name-only -z HEAD --diff-filter=AM)
         fi
         mapfile -d '' -t untracked < <(git ls-files -z --others --exclude-standard)
-        for f in "${changed[@]}"; do [[ -f "${f}" ]] && present+=("${f}"); done
-        scoped "${present[@]}" "${untracked[@]}"
-        if [[ "${scope}" == touched ]]; then
-            for f in "${present[@]}"; do
+        for f in "${changed[@]}"; do
+            [[ -f "${f}" ]] || continue
+            if [[ "${scope}" == touched ]] && in_scope "${f}"; then
                 r="$(added_ranges "${f}")"
-                [[ -n "${r}" ]] && ranges["${f}"]="${r}"
-            done
-        fi
+                # A file without ranges is filled whole, so one the diff did not add a line to is left out here.
+                [[ -n "${r}" ]] || continue
+                ranges["${f}"]="${r}"
+            fi
+            present+=("${f}")
+        done
+        scoped "${present[@]}" "${untracked[@]}"
     fi
     (( outside == 0 )) || printf 'format: %d file(s) outside the scope left as written\n' "${outside}"
     (( ${#files[@]} )) || { printf 'format: no file to format\n'; exit 0; }

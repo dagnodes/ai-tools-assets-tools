@@ -484,6 +484,17 @@ class Format(unittest.TestCase):
         self.assertEqual(self.page.read_text(encoding="utf-8"),
                          self.FIRST + "\n" + self.SECOND + "\n" + self.FIRST_FILLED)
 
+    def test_with_no_file_named_a_file_the_diff_only_shortened_is_left(self):
+        self.page.write_text(self.FIRST, encoding="utf-8")
+        (self.repo / "notes.txt").write_text("", encoding="utf-8")
+        completed = self.run_format()
+        self.assertEqual((completed.returncode, completed.stderr), (0, ""), completed.stdout)
+        self.assertEqual(self.page.read_text(encoding="utf-8"), self.FIRST)
+        self.assertIn("format: 1 file(s) outside the scope left as written", completed.stdout)
+        self.assertIn("format: no file to format", completed.stdout)
+        completed = self.run_format("--files")
+        self.assertEqual(self.page.read_text(encoding="utf-8"), self.FIRST_FILLED, completed.stdout)
+
 
 class AlignTables(unittest.TestCase):
     TABLE = "# A | B\n# --+--\n"
