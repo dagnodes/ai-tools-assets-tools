@@ -7,6 +7,17 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **A comment paragraph a code span crosses into is left as written.** A doc
+  comment's contract line that holds a column (`name <args>  -- text`) stays
+  as it is through a fill. Where a code span opened on that line and closed
+  on the next, the fill of the lines after it took the prose between two later
+  spans for a span and left it on one line, hundreds of columns wide.
+  `formatters/fill-comments.sh` leaves such a paragraph unchanged and reports
+  the line the span opens on; with the span written on one line, the paragraph
+  fills.
+
 ## [1.7.0] - 2026-12-03
 
 ### Changed
