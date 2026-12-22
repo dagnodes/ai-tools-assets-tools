@@ -32,6 +32,10 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   before a code span too wide for its line, `formatters/fill-markdown.py` could
   leave it on a line of its own, which Markdown reads as the underline
   of a heading. The dash stays on the line of the text beside it.
+- **A file a diff only shortened is left as written.** `format.sh` with no file
+  named filled the whole of a tracked file whose diff removed lines and added
+  none. It fills the paragraphs a diff added lines to, so it leaves such a file
+  alone; `--files` still fills it whole.
 
 ## [1.7.0] - 2026-12-03
 
