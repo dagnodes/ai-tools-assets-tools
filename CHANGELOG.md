@@ -7,7 +7,7 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-22
+## [1.8.0] - 2026-12-23
 
 ### Added
 
@@ -16,13 +16,39 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   named fills the paragraphs a diff touched. The run says so before it writes
   the first of them.
 - **`format.sh` reports a paragraph line that ends on a tie word.** A fill
-  carries an article, a conjunction or a preposition to the next line
-  and leaves it where the unit after it is wider than the column. Such a line
-  is reported with its place beside the over-width lines, the result line
-  counts it, and a run that leaves one exits 1. Reword the sentence.
+  carries an article, a conjunction or a preposition to the next line,
+  except in a paragraph it leaves as written. Such a line is reported with its
+  place beside the over-width lines, the result line counts it, and a run
+  that leaves one exits 1. Reword the sentence.
 
 ### Changed
 
+- **A fill keeps negations and limits with the words they affect.** A search
+  that prints one line shows `does not follow a link` where it showed
+  `follow a link`. The tie words gain `not`, `no`, `never`, `cannot`,
+  `neither`, `without`, `except`, `unless`, `until`, `if`, `only`, `than`
+  and `whether`. A contraction in `n't` is one as well, and so is a tie word
+  in emphasis, in quotation marks or after an opening parenthesis. A line
+  does not break between an auxiliary verb, such as `is`, `can` or `must`,
+  and the `not`, `no`, `never`, `neither` or `only` after it,
+  nor between `need` and `not`. Where the verb, its negation and the word
+  or code span after them do not fit on one line, the line ends on the verb.
+  The checker reports a line that ends on a word of the list. It
+  does not yet report a contraction, a word in emphasis or after a parenthesis,
+  or a verb left before its negation; the next fill moves each. The first fill
+  of a file by this version moves the line ends an earlier one left there,
+  so expect a larger diff from it once.
+- **A fill leaves one space after a sentence in a source comment**, as it does
+  on a page. A fill that joined two lines put one space between them, so two
+  spaces after a sentence could make a second run move the line ends
+  of the first. A code span, a table's row and the gap before a contract's `--`
+  keep their spaces. The first fill of a file by this version changes
+  the spacing together with the line ends.
+- **`M-q` fills a `#` or `//` comment as a batch run does**, in an Emacs
+  that loads `formatters/emacs/ai-tools-fill.el`, and leaves the lines a batch
+  run leaves, such as a contract or an example. Before, it joined them
+  to the paragraph beside them. Other text is filled by Emacs's own rules,
+  and no line of it ends on a tie word or inside a code span.
 - **A run of `format.sh` with no file named answers for the edit.** Its closing
   check reports what each file holds beyond `HEAD`, so an over-width line
   in a paragraph the run did not fill no longer decides the exit status.
@@ -34,6 +60,13 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ### Fixed
 
+- **A tie word is not left on a line of its own.** Where the word opened a line
+  and the code span or link after it did not fit beside it,
+  `formatters/fill-markdown.py` ended the line on the word. The two now share
+  a line that runs over the column, as the comment filler writes them.
+  On a page the checker does not measure a line of two units, so the run
+  exits 0. It reports the line in a source comment, under a quote mark
+  and after a list marker. Reword that sentence.
 - **A comment paragraph a code span crosses into is left as written.** A doc
   comment's contract line that holds a column (`name <args>  -- text`) stays
   as it is through a fill. Where a code span opened on that line and closed
@@ -46,14 +79,21 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   by `formatters/fill-markdown.py` turned a run of spaces inside an inline code
   span into one space, which changed the literal the span holds. Outside a span
   a run of spaces still becomes one.
-- **A fill does not turn a dash into a heading.** Where a `--` stood
-  before a code span too wide for its line, `formatters/fill-markdown.py` could
-  leave it on a line of its own, which Markdown reads as the underline
-  of a heading. The dash stays on the line of the text beside it.
-- **A file a diff only shortened is left as written.** `format.sh` with no file
-  named filled the whole of a tracked file whose diff removed lines and added
-  none. It fills the paragraphs a diff added lines to, so it leaves such a file
-  alone; `--files` still fills it whole.
+- **A fill does not turn a dash into a heading, or the text of a page
+  into another block.** Where a `--` stood before a code span too wide for its
+  line, `formatters/fill-markdown.py` could leave it on a line of its own,
+  which Markdown reads as the underline of a heading. The dash stays
+  on the line of the text beside it. A line no longer begins with `[name]:`,
+  `<?` or `<!` either, which Markdown reads as a link's definition or as HTML,
+  and a paragraph's first line no longer shrinks to a `---` or a `[!NOTE]`
+  alone.
+- **A code span that holds a backtick stays whole in a source comment**,
+  where it opens on two. `formatters/fill-comments.sh` could break inside it.
+- **A command under a fence marker stays as written in a source comment,
+  where a space stands before the language.** The fill took the marker for text
+  and joined the command to it.
+- **A list item with a `prose-check: ignore` marker stays as written on a page**, as any other line with one does. A fill
+  could move the marker off the line it excuses.
 
 ## [1.7.0] - 2026-12-03
 

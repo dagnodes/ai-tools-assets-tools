@@ -6,9 +6,10 @@ The checker ships in another repository, and `--checker` names the copy a caller
 
 - `--print-width`: the column and the kind of a path. A page is read at 79 and any other file at 120; a path that is not
   there, and a page holding the checker's ignore-file marker, have a kind and no column.
-- `--wrap`: a line left over that column, and with `--tie-list` a line that ends on a word of that list and has another
-  line of text under it. The word `admits` stands for the prose checks this mode adds, which the formatter does not
-  report. `--new` leaves out what the path held at a revision, and refuses a revision that is not one.
+- `--wrap`: a line left over that column, unless it is a page's line of two units, and with `--tie-list` a line that
+  ends on a word of that list and has another line of text under it. The word `admits` stands for the prose checks this
+  mode adds, which the formatter does not report. `--new` leaves out what the path held at a revision, and refuses
+  a revision that is not one.
 - `--config-header`: a line over 72.
 
 An option beside a mode the checker does not take it with is a usage error, as it is there.
@@ -34,7 +35,7 @@ def wrap_findings(text: str, column: int, kind: str, ties):
     """Each finding in `text`, as its line number, its label with what it found, and the line."""
     lines = text.split("\n")
     for number, (line, next_line) in enumerate(zip(lines, lines[1:] + [""]), 1):
-        if len(line) > column and (kind == "header" or len(BACKTICK_SPAN.sub("`", line).split()) > 2):
+        if len(line) > column and (kind != "document" or len(BACKTICK_SPAN.sub("`", line).split()) > 2):
             yield number, f"{'comment' if kind == 'source' else kind}-width [{len(line)}>{column}]", line
         if next_line.strip() and line.split() and line.split()[-1] in ties:
             yield number, f"tie-ending [{line.split()[-1]}]", line

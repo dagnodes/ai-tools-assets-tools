@@ -15,16 +15,20 @@ the file is then reported, left as it is, and the run exits 1 after the others a
 
 Filled, with its structure kept: a paragraph under its own leading indent, a list item and its
 continuation lines under a hanging indent the width of the marker, and a blockquote paragraph
-under its `> ` prefix. Three rules decide where a break falls. Two are shared with the comment
-filler: no line ends on a tie word (the list is read from `formatters/emacs/ai-tools-fill.el`, its one
-home), and no line begins with a token that opens a block, since a wrap that moves a fence, a
-pipe, a heading mark or a list marker to a line start invents the block. The third is shared with
-the checker: no break falls inside an inline code span (the span is the checker's
-`BACKTICK_SPAN`, read from the `prose-check.py` that `--checker` names, its one home; the option
-has no default, since the checker ships inside the `ai-tools-technical-writing` skill and a repository
-names the copy it pins), since a span holds a literal -- a
-command line, an owner and mode, a flag with its operand -- that `grep` finds only on one line;
-a span wider than the column runs the line over on its own, as the checker's width rule expects.
+under its `> ` prefix. Three rules decide where a break falls. One is shared with the comment
+filler: a line does not end on a tie word, or on an auxiliary verb before its negation (the lists are
+read from `formatters/emacs/ai-tools-fill.el`, their one home). Where a verb, its negation and the
+unit after them do not fit on a line, the line ends on the verb. A tie word stays with the unit after
+it over the column: the checker does not measure a page's line of two units, since no wrap shortens
+it, where a quote mark or a list marker the line opens with is a unit as well. No line after the first
+is one Markdown reads as another block, since a wrap that moves a fence, a pipe, a heading mark or a
+list marker to a line start invents the block. The third is shared with the checker: no
+break falls inside an inline code span (the span is the checker's `BACKTICK_SPAN`, read from the
+`prose-check.py` that `--checker` names, its one home; the option has no default, since the checker
+ships inside the `ai-tools-technical-writing` skill and a repository names the copy it pins), since a
+span holds a literal -- a command line, an owner and mode, a flag with its operand -- that `grep`
+finds only on one line; a span wider than the column runs the line over on its own, as the checker's
+width rule expects.
 A span also keeps the spaces and tabs it was written with; outside one, a run of them becomes one
 space.
 
@@ -73,25 +77,42 @@ LINE_START_BLOCK = re.compile(
 # Alone on a line under a line of text, a heading's underline. A dash in prose otherwise, so a line may begin with it.
 UNDERLINE = "--"
 
+# What surrounds a word without being part of it: emphasis, quotation marks and parentheses. A backtick marks a literal,
+# so it is not one of them. The comment filler states the same sets as `ai-tools-fill--word-opens' and its neighbours.
+WORD_OPENS = "(\"'“‘*_"
+WORD_CLOSES = "\"'”’*_"
+CONTRACTION = re.compile(r"[a-z]+n['’]t")
+
 
 class Rules(NamedTuple):
-    """The two rules read from their homes at start: the tie-word set and the code-span pattern."""
+    """The rules read from their homes at start: the comment filler's word lists and the checker's
+    code-span pattern."""
 
     ties: frozenset[str]
+    auxiliaries: frozenset[str]
+    auxiliaries_before_not: frozenset[str]
+    negations: frozenset[str]
     span: Pattern[str]
 
 
-def tie_words() -> frozenset[str]:
-    """The tie-word set, read from the comment filler's `ai-tools-tie-words`; exits when absent."""
+def word_list(name: str, min_words: int) -> frozenset[str]:
+    """The words of the comment filler's constant `name`; exits where it holds fewer than `min_words`."""
     try:
         text = TIE_LIST.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         sys.exit(f"fill-markdown: cannot read the tie list: {exc}")
-    match = re.search(r"\(defconst ai-tools-tie-words\s*'\(((?:\s*\"[a-z]+\")+)\s*\)", text)
+    match = re.search(rf"\(defconst {name}\s*'\(((?:\s*\"[a-z]+\")+)\s*\)", text)
     words = frozenset(re.findall(r'"([a-z]+)"', match.group(1))) if match else frozenset()
-    if len(words) < 10:
-        sys.exit(f"fill-markdown: no tie list in {TIE_LIST}")
+    if len(words) < min_words:
+        sys.exit(f"fill-markdown: no {name} list in {TIE_LIST}")
     return words
+
+
+def read_rules(checker_path: pathlib.Path) -> Rules:
+    """The rules a fill applies, the code-span pattern from the checker at `checker_path`."""
+    return Rules(ties=word_list("ai-tools-tie-words", 10), auxiliaries=word_list("ai-tools-auxiliary-verbs", 10),
+                 auxiliaries_before_not=word_list("ai-tools-auxiliary-verbs-before-not", 1),
+                 negations=word_list("ai-tools-negations", 3), span=code_span_pattern(checker_path))
 
 
 def code_span_pattern(checker_path: pathlib.Path) -> Pattern[str]:
@@ -129,45 +150,81 @@ def units(text: str, span: Pattern[str]) -> list[str]:
 
 
 def is_tie(word: str, ties: frozenset[str]) -> bool:
-    """Whether a line may not end on `word`: a tie word not closing a sentence (the filler's rule)."""
-    if re.search(r"[.!?]$", word):
-        return False
-    return re.sub(r"[,;:)\"'`]+$", "", word).lower() in ties
+    """Whether a line may not end on `word`: a tie word or a contraction in `n't`. A mark that closes a
+    sentence stays on the word and keeps it out (the comment filler's rule)."""
+    bare = word.lstrip(WORD_OPENS).rstrip(WORD_CLOSES + ",;:)`").lower()
+    return bare in ties or bool(CONTRACTION.fullmatch(bare))
 
 
-def wrap(words: list[str], first: str, cont: str, width: int, ties: frozenset[str]) -> list[str]:
-    """`words` (the units of `units()`) as lines at `width`, under the prefix `first` then `cont`.
+def is_auxiliary_pair(word: str, following: str, rules: Rules) -> bool:
+    """Whether `word` is an auxiliary verb and `following` the negation that completes it. A comma or a
+    closing parenthesis after the verb ends its phrase, and a word with a backtick is a literal (the
+    comment filler's rule)."""
+    verb = word.lstrip(WORD_OPENS).rstrip(WORD_CLOSES).lower()
+    negation = following.lstrip(WORD_OPENS).rstrip(WORD_CLOSES + ".,;:!?)").lower()
+    return (verb in rules.auxiliaries and negation in rules.negations
+            or verb in rules.auxiliaries_before_not and negation == "not")
 
-    A break moves earlier while the line would end on a tie word, and while the next line would
-    begin with a block-opening token; each rule stops before it empties the line it trims. Where
-    the block rule cannot be met that way -- the token follows one too wide to share a line -- the
-    line runs over the column instead, since a wider line is a line and an invented block is not.
-    An `UNDERLINE` a break would leave on a line of its own takes the unit after it over the column
-    the same way, and one that ends the paragraph stays on the line before it.
-    A code span is one unit, so it runs over the same way when it alone exceeds the column.
+
+def opens_block(line: str) -> bool:
+    """Whether `line`, under a line of its paragraph, would be read as a block of its own, as `runs()`
+    reads it back or as an `UNDERLINE` alone. `LINE_START_BLOCK` names the words that open one whatever
+    follows them."""
+    return line == UNDERLINE or boundary(line)
+
+
+def reading(first: str, text: str) -> list[bool]:
+    """What the line that opens a paragraph is read as: each block `text` is, with and without the prefix
+    `first` before it. A fill that changes it makes the opening of the paragraph another block."""
+    blocks = (BLOCK, ITEM, FENCE_MARK, COMMENT_OPEN, QUOTE, ALERT)
+    return [bool(block.match(line)) for line in (text, first + text) for block in blocks]
+
+
+def wrap(words: list[str], opening: str, first: str, cont: str, width: int, rules: Rules) -> list[str] | None:
+    """`words` (the units of `units()`) as lines at `width`, under the prefix `first` then `cont`. None where no way to
+    break them keeps what the paragraph is read as, `opening` being its first line as written.
+
+    Of every way to break the paragraph, this is the one with the fewest columns past `width`, then the
+    fewest auxiliary verbs parted from their negation, then the longest first line, and so on down. No
+    line ends on a tie word, none after the first opens a block, and the first is read as `opening` is.
+    The comment filler chooses by the same order in `ai-tools-fill--line-ends`.
     """
-    lines: list[str] = []
-    current: list[str] = []
-    for word in words:
-        prefix = first if not lines else cont
-        if current and len(prefix) + len(" ".join(current + [word])) > width:
-            tail: list[str] = []
-            while len(current) > 1 and is_tie(current[-1], ties):
-                tail.insert(0, current.pop())
-            following = tail + [word]
-            while len(current) > 1 and LINE_START_BLOCK.match(following[0]):
-                following.insert(0, current.pop())
-            if LINE_START_BLOCK.match(following[0]) or (lines and current == [UNDERLINE]):
-                current.extend(following)
+    count = len(words)
+    held = [is_tie(word, rules.ties) for word in words]
+    parts = [is_auxiliary_pair(*pair, rules) for pair in zip(words, words[1:])]
+    opened_as = reading(first, opening)
+
+    def is_allowed(start: int, stop: int) -> bool:
+        line = " ".join(words[start:stop])
+        return not opens_block(line) if start else reading(first, line) == opened_as
+
+    # For the text from each unit on, the best way to break it: its columns past `width`, the verbs it parts,
+    # and the unit its second line starts with. A line that begins with a letter does not open a block.
+    best: list[tuple[float, int, int]] = [(0, 0, count)] * (count + 1)
+    for start in range(count - 1, -1, -1):
+        chosen: tuple[float, int, int] = (float("inf"), 0, count)
+        if start and LINE_START_BLOCK.match(words[start]):  # no line may start here, whatever follows
+            best[start] = chosen
+            continue
+        columns = len(cont if start else first) - 1
+        for stop in range(start + 1, count + 1):
+            columns += 1 + len(words[stop - 1])
+            excess = max(0, columns - width)
+            if excess > chosen[0]:
+                break
+            if stop < count and held[stop - 1]:
                 continue
-            lines.append(prefix + " ".join(current))
-            current = following
-        else:
-            current.append(word)
-    if lines and current == [UNDERLINE]:
-        lines[-1] += " " + UNDERLINE
-    elif current:
-        lines.append((first if not lines else cont) + " ".join(current))
+            cost = (excess + best[stop][0], best[stop][1] + (stop < count and parts[stop - 1]))
+            if cost <= chosen[:2] and (words[start][0].isalpha() or is_allowed(start, stop)):
+                chosen = (*cost, stop)
+        best[start] = chosen
+    if best[0][0] == float("inf"):
+        return None
+    lines, start = [], 0
+    while start < count:
+        stop = best[start][2]
+        lines.append((cont if start else first) + " ".join(words[start:stop]))
+        start = stop
     return lines
 
 
@@ -253,7 +310,7 @@ def runs(source: list[str]) -> Iterator[tuple[int, int, str, str, list[str]]]:
                 end = quote_end(source, index + 1, prefix)
                 yield index, end, prefix, prefix, [QUOTE.match(l).group(2) for l in source[index:end]]
                 index = end
-        elif ITEM.match(line):
+        elif ITEM.match(line) and IGNORE_MARKER not in line:
             indent, marker, rest = ITEM.match(line).groups()
             end = run_end(source, index + 1)
             yield index, end, indent + marker, indent + " " * len(marker), [rest, *source[index + 1:end]]
@@ -284,11 +341,14 @@ def reflow(source: list[str], width: int, rules: Rules,
     index, filled = 0, 0
     for start, end, first, cont, text in runs(source):
         out.extend(source[index:start])
-        if touches(start, end, ranges):
-            out.extend(wrap(units(join_run_lines(text), rules.span), first, cont, width, rules.ties))
-            filled += 1
-        else:
-            out.extend(source[start:end])
+        joined = join_run_lines(text)
+        lines = None
+        # No line of a run holds an `IGNORE_MARKER`, so one in the joined text stands across a line end. Joined, it
+        # would take its line out of the paragraph.
+        if touches(start, end, ranges) and IGNORE_MARKER not in joined:
+            lines = wrap(units(joined, rules.span), text[0].strip(" \t"), first, cont, width, rules)
+        out.extend(source[start:end] if lines is None else lines)
+        filled += lines is not None
         index = end
     out.extend(source[index:])
     return out, filled
@@ -333,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
         ranges = parse_ranges(args.lines) if args.lines else None
     except ValueError as exc:
         parser.error(f"--lines: {exc}")
-    rules = Rules(tie_words(), code_span_pattern(args.checker))
+    rules = read_rules(args.checker)
     status = 0
     for path in args.paths:
         try:
