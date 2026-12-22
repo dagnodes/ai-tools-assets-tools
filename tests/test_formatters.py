@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -455,9 +457,18 @@ class Format(unittest.TestCase):
                           ["config", "user.email", "ada@example.org"], ["add", "."], ["commit", "-q", "-m", "base"]):
             subprocess.run(["git", "-C", str(self.repo), *arguments], check=True, capture_output=True)
 
-    def run_format(self, *arguments: str, stderr: int = subprocess.PIPE):
-        return subprocess.run(["bash", str(FORMATTERS / "format.sh"), "--checker", str(CHECKER_STUB), *arguments],
-                              cwd=self.repo, stdout=subprocess.PIPE, stderr=stderr, text=True)
+    def run_format(self, *arguments: str, stderr: int = subprocess.PIPE, checker: pathlib.Path = CHECKER_STUB, **env: str):
+        return subprocess.run(["bash", str(FORMATTERS / "format.sh"), "--checker", str(checker), *arguments],
+                              cwd=self.repo, stdout=subprocess.PIPE, stderr=stderr, text=True, env={**os.environ, **env})
+
+    def checker_with(self, old: str, new: str) -> pathlib.Path:
+        """A checker outside the repository that differs from the stub by one replacement."""
+        source = CHECKER_STUB.read_text(encoding="utf-8")
+        self.assertEqual(source.count(old), 1, old)
+        scratch = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, scratch)
+        (scratch / "checker.py").write_text(source.replace(old, new), encoding="utf-8")
+        return scratch / "checker.py"
 
     def test_a_named_file_is_filled_whole_after_a_warning(self):
         (self.repo / "index.md").write_text("<!-- prose-check: ignore-file -->\n\n" + self.FIRST, encoding="utf-8")
@@ -494,6 +505,97 @@ class Format(unittest.TestCase):
         self.assertIn("format: no file to format", completed.stdout)
         completed = self.run_format("--files")
         self.assertEqual(self.page.read_text(encoding="utf-8"), self.FIRST_FILLED, completed.stdout)
+
+    # `the` opens the second line and the unit after it is wider than the column, so a fill leaves the word there alone;
+    # an anchor line is one a fill does not wrap.
+    TIE = ("The first paragraph of the page runs on past the columns this page is given, the `" + "command " * 10
+           + "` in it.\n")
+    TIE_FINDING = re.compile(r"^page\.md:2: tie-ending \[the\] -- .*\n    the$", re.M)
+    WIDE = '<a id="here"></a>**A caption that runs on past the column this page is given, and is not wrapped.**\n'
+
+    def test_the_closing_check_counts_each_kind_of_finding(self):
+        quoted_finding = "The page admits a finding, `x.md:1: tie-ending [the]`.\n"
+        for shape, text, over_width, tie_endings in (
+                ("a tie ending alone", self.TIE, 0, 1), ("an over-width line alone", self.WIDE, 1, 0),
+                ("both", self.TIE + "\n" + self.WIDE, 1, 1), ("a finding of another check", quoted_finding, 0, 0)):
+            with self.subTest(shape):
+                self.page.write_text(text, encoding="utf-8")
+                completed = self.run_format("page.md")
+                self.assertEqual(completed.returncode, 1 if over_width + tie_endings else 0, completed.stdout)
+                self.assertIn(f"format: 1 file(s) read, {over_width} over-width line(s) left, "
+                              f"{tie_endings} tie ending(s) left\n", completed.stdout)
+                self.assertEqual(bool(self.TIE_FINDING.search(completed.stdout)), bool(tie_endings), completed.stdout)
+                self.assertNotIn("register-verb", completed.stdout)
+
+    def test_with_no_file_named_the_closing_check_answers_for_the_edit(self):
+        """The commit holds a tie ending and an over-width line a fill leaves; the edit adds a paragraph beside them."""
+        committed_page = self.TIE.replace("given, the `", "given,\nthe\n`") + "\n" + self.WIDE
+        self.page.write_text(committed_page, encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-qam", "held"], check=True, capture_output=True)
+        self.page.write_text(committed_page + "\n" + self.FIRST, encoding="utf-8")
+        completed = self.run_format()
+        self.assertEqual(self.page.read_text(encoding="utf-8"), committed_page + "\n" + self.FIRST_FILLED)
+        self.assertEqual((completed.returncode, completed.stderr), (0, ""), completed.stdout)
+        self.assertIn("0 over-width line(s) left, 0 tie ending(s) left", completed.stdout)
+        for arguments in (["--files"], ["page.md"], ["--all"]):
+            completed = self.run_format(*arguments)
+            self.assertEqual(completed.returncode, 1, arguments)
+            self.assertIn("1 over-width line(s) left, 1 tie ending(s) left", completed.stdout, arguments)
+
+        self.page.write_text(committed_page + "\n" + self.TIE.replace("first", "third"), encoding="utf-8")
+        (self.repo / "new.md").write_text(self.WIDE, encoding="utf-8")
+        completed = self.run_format()
+        self.assertEqual(completed.returncode, 1, completed.stdout)
+        self.assertIn("new.md:1: document-width", completed.stdout)
+        self.assertIn("page.md:8: tie-ending [the]", completed.stdout)
+        self.assertIn("1 over-width line(s) left, 1 tie ending(s) left", completed.stdout)
+
+    def test_in_a_repository_without_a_commit_the_closing_check_reads_whole_files(self):
+        shutil.rmtree(self.repo / ".git")
+        subprocess.run(["git", "-C", str(self.repo), "init", "-q", "-b", "main"], check=True, capture_output=True)
+        self.page.write_text(self.WIDE, encoding="utf-8")
+        completed = self.run_format()
+        self.assertEqual((completed.returncode, completed.stderr), (1, ""), completed.stdout)
+        self.assertIn("1 file(s) read, 1 over-width line(s) left, 0 tie ending(s) left", completed.stdout)
+
+    def test_a_checker_without_the_option_is_refused_before_a_write(self):
+        checker = self.checker_with('    parser.add_argument("--tie-list")\n', "    parser.set_defaults(tie_list=None)\n")
+        before = self.page.read_bytes()
+        for arguments in (["page.md"], ["--all"], ["--files"], []):
+            for environment in ({}, {"TMPDIR": str(self.repo / "gone")}):
+                with self.subTest(arguments, **environment):
+                    self.page.write_bytes(before + b"\nAn edit.\n")
+                    completed = self.run_format(*arguments, checker=checker, **environment)
+                    self.assertEqual(completed.returncode, 1, completed.stdout)
+                    self.assertIn("error: unrecognized arguments: --tie-list\nformat: no file was written", completed.stderr)
+                    self.assertIn("core does from 0.5.0 on", completed.stderr)
+                    self.assertNotIn("usage:", completed.stderr)
+                    self.assertEqual(self.page.read_bytes(), before + b"\nAn edit.\n")
+
+    def test_a_closing_check_that_does_not_run_fails_the_run(self):
+        """The checker answers the probe and fails on the filled page, or its stderr has no directory to go to."""
+        failing = self.checker_with("    finding_count = 0\n", "    if args.wrap and args.paths != ['/dev/null']:\n"
+                                    "        sys.exit('checker: broken')\n    finding_count = 0\n")
+        for checker, environment, message in ((failing, {}, "format: the checker failed (exit 1): checker: broken"),
+                                              (CHECKER_STUB, {"TMPDIR": str(self.repo / "gone")}, "mktemp: ")):
+            with self.subTest(message):
+                completed = self.run_format("page.md", checker=checker, **environment)
+                self.assertEqual(completed.returncode, 1, completed.stdout)
+                self.assertIn(message, completed.stderr)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_a_config_header_is_read_whole_and_for_its_width_in_every_scope(self):
+        header = self.repo / "tool.conf"
+        header.write_text("# " + "x" * 80 + "\nKEY=value\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "tool.conf"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-qm", "header"], check=True, capture_output=True)
+        header.write_text(header.read_text(encoding="utf-8") + "# A second comment.\n", encoding="utf-8")
+        for arguments in ([], ["--files"], ["tool.conf"]):
+            with self.subTest(arguments):
+                completed = self.run_format("--config-header", "*.conf", *arguments)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+                self.assertIn("tool.conf:1: header-width", completed.stdout)
+                self.assertIn("1 file(s) read, 1 over-width line(s) left, 0 tie ending(s) left", completed.stdout)
 
 
 class AlignTables(unittest.TestCase):

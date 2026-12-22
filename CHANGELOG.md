@@ -13,6 +13,22 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   on the command line has every paragraph filled, where a run with no file
   named fills the paragraphs a diff touched. The run says so before it writes
   the first of them.
+- **`format.sh` reports a paragraph line that ends on a tie word.** A fill
+  carries an article, a conjunction or a preposition to the next line
+  and leaves it where the unit after it is wider than the column. Such a line
+  is reported with its place beside the over-width lines, the result line
+  counts it, and a run that leaves one exits 1. Reword the sentence.
+
+### Changed
+
+- **A run of `format.sh` with no file named answers for the edit.** Its closing
+  check reports what each file holds beyond `HEAD`, so an over-width line
+  in a paragraph the run did not fill no longer decides the exit status.
+  A named file, `--files` and `--all` are read whole, as is a config header.
+- **`format.sh` needs the checker of the asset set `core` 0.5.0 or later.**
+  The checker reads the tie words through `--tie-list`, which that release
+  adds. With an older checker the run prints the checker's error and exits 1
+  before it writes a file.
 
 ### Fixed
 

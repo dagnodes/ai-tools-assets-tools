@@ -72,6 +72,9 @@ and take that checker as `--checker <path>`:
 bash ../ai-tools-assets-tools/formatters/format.sh --checker <prose-check.py>
 ```
 
+The checker is the one of the asset set `core` 0.5.0 or later, which reads
+the words a line may not end on from the comment filler's list.
+
 ## Community
 
 - [Contributing](CONTRIBUTING.md), including the sign-off every commit carries
