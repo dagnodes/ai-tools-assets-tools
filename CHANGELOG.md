@@ -28,6 +28,10 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   by `formatters/fill-markdown.py` turned a run of spaces inside an inline code
   span into one space, which changed the literal the span holds. Outside a span
   a run of spaces still becomes one.
+- **A fill does not turn a dash into a heading.** Where a `--` stood
+  before a code span too wide for its line, `formatters/fill-markdown.py` could
+  leave it on a line of its own, which Markdown reads as the underline
+  of a heading. The dash stays on the line of the text beside it.
 
 ## [1.7.0] - 2026-12-03
 

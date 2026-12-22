@@ -411,6 +411,32 @@ class FillMarkdown(unittest.TestCase):
                     self.assertEqual(path.read_text(encoding="utf-8"), expected, attempt)
 
 
+class FillMarkdownBreaks(unittest.TestCase):
+    """Where `wrap()` of `formatters/fill-markdown.py` breaks a paragraph, at 24 columns."""
+
+    CASES = {
+        "a dash the next unit is too wide to follow": (
+            "Examples: `host    port` -- `ssh -p 2222 example.org`.",
+            ["Examples: `host    port`", "-- `ssh -p 2222 example.org`."]),
+        "a dash that ends the paragraph": (
+            "Examples: `host    port` --",
+            ["Examples: `host    port` --"]),
+        "a dash with a word after it": (
+            "Examples: `host    port` -- as shown",
+            ["Examples: `host    port`", "-- as shown"]),
+    }
+
+    def test_a_dash_is_not_left_on_a_line_of_its_own(self):
+        """Markdown reads `--` alone under a line of a paragraph as the underline of a heading."""
+        filler = load("fill-markdown.py")
+        rules = filler.Rules(filler.tie_words(), filler.code_span_pattern(CHECKER_STUB))
+        for shape, (given, expected) in self.CASES.items():
+            with self.subTest(shape):
+                lines, _ = filler.reflow([given], 24, rules)
+                self.assertEqual(lines, expected)
+                self.assertEqual(filler.reflow(lines, 24, rules)[0], expected, "a second fill changed it")
+
+
 class Format(unittest.TestCase):
     """`formatters/format.sh` over a scratch repository holding one page of two over-width paragraphs."""
 

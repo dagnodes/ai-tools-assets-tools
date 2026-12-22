@@ -70,6 +70,9 @@ BLOCK = re.compile(r"^\s*(?:\||#{1,6} |(?:[-*_][ \t]*){3,}$|=+\s*$|\[[^\]]+\]:|<
 LINE_START_BLOCK = re.compile(
     r"^(?:`{3,}|~{3,}|\||#{1,6}$|#{1,6}\W|[-*+]$|[-*_]{3,}$|=+$|\d+[.)]$|>|<!--|<a\b|</a>)")
 
+# Alone on a line under a line of text, a heading's underline. A dash in prose otherwise, so a line may begin with it.
+UNDERLINE = "--"
+
 
 class Rules(NamedTuple):
     """The two rules read from their homes at start: the tie-word set and the code-span pattern."""
@@ -139,6 +142,8 @@ def wrap(words: list[str], first: str, cont: str, width: int, ties: frozenset[st
     begin with a block-opening token; each rule stops before it empties the line it trims. Where
     the block rule cannot be met that way -- the token follows one too wide to share a line -- the
     line runs over the column instead, since a wider line is a line and an invented block is not.
+    An `UNDERLINE` a break would leave on a line of its own takes the unit after it over the column
+    the same way, and one that ends the paragraph stays on the line before it.
     A code span is one unit, so it runs over the same way when it alone exceeds the column.
     """
     lines: list[str] = []
@@ -152,14 +157,16 @@ def wrap(words: list[str], first: str, cont: str, width: int, ties: frozenset[st
             following = tail + [word]
             while len(current) > 1 and LINE_START_BLOCK.match(following[0]):
                 following.insert(0, current.pop())
-            if LINE_START_BLOCK.match(following[0]):
+            if LINE_START_BLOCK.match(following[0]) or (lines and current == [UNDERLINE]):
                 current.extend(following)
                 continue
             lines.append(prefix + " ".join(current))
             current = following
         else:
             current.append(word)
-    if current:
+    if lines and current == [UNDERLINE]:
+        lines[-1] += " " + UNDERLINE
+    elif current:
         lines.append((first if not lines else cont) + " ".join(current))
     return lines
 
