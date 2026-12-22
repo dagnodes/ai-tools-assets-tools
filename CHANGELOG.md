@@ -17,6 +17,10 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   `formatters/fill-comments.sh` leaves such a paragraph unchanged and reports
   the line the span opens on; with the span written on one line, the paragraph
   fills.
+- **A code span on a page keeps its spaces and tabs.** A fill
+  by `formatters/fill-markdown.py` turned a run of spaces inside an inline code
+  span into one space, which changed the literal the span holds. Outside a span
+  a run of spaces still becomes one.
 
 ## [1.7.0] - 2026-12-03
 
