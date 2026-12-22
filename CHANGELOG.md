@@ -7,6 +7,8 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
 ### Added
 
 - **`format.sh` warns before it fills a named file whole.** A file named
