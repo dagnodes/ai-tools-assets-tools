@@ -15,7 +15,7 @@
 # run -- a report that read an aborted run as a clean one would exit 0 over lines it never measured.
 #
 # The checker is the `prose-check.py` that `--checker` names, and the option has no default: the checker ships inside
-# the `ai-tools-technical-docs` skill, so a repository names the copy it pins rather than a path this file guesses.
+# the `ai-tools-technical-writing` skill, so a repository names the copy it pins rather than a path this file guesses.
 # The fillers are the ones beside this file.
 #
 # Scope: with no file, the paragraphs a diff touched -- `git diff -U0 HEAD` over the working tree and the index, each

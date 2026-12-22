@@ -47,8 +47,7 @@
     "along" "across" "around" "near" "off" "out" "up" "down" "via" "per" "as"
     "what" "which" "who" "whom" "whose" "that" "when" "where" "why" "how")
   "The words a line does not end on: they tie to the word after them.
-ai-tools-base's `msg.lib.sh' keeps the same list as `_AI_TOOLS_MSG_TIES' for its runtime. `formatters/fill-markdown.py'
-reads this list at run time, so the two formatters share it.")
+`formatters/fill-markdown.py' reads this list at run time, so the two formatters share it.")
 
 (defun ai-tools-no-break-after-tie ()
   "Non-nil when the word before point is a tie word, so the filler does not break here.

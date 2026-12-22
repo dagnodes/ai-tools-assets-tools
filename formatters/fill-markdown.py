@@ -21,7 +21,7 @@ home), and no line begins with a token that opens a block, since a wrap that mov
 pipe, a heading mark or a list marker to a line start invents the block. The third is shared with
 the checker: no break falls inside an inline code span (the span is the checker's
 `BACKTICK_SPAN`, read from the `prose-check.py` that `--checker` names, its one home; the option
-has no default, since the checker ships inside the `ai-tools-technical-docs` skill and a repository
+has no default, since the checker ships inside the `ai-tools-technical-writing` skill and a repository
 names the copy it pins), since a span holds a literal -- a
 command line, an owner and mode, a flag with its operand -- that `grep` finds only on one line;
 a span wider than the column runs the line over on its own, as the checker's width rule expects.
