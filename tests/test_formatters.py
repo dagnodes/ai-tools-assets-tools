@@ -411,6 +411,54 @@ class FillMarkdown(unittest.TestCase):
                     self.assertEqual(path.read_text(encoding="utf-8"), expected, attempt)
 
 
+class Format(unittest.TestCase):
+    """`formatters/format.sh` over a scratch repository holding one page of two over-width paragraphs."""
+
+    FIRST = "The first paragraph of the page runs on past the column this page is given, and it stays so.\n"
+    SECOND = "The second paragraph of the page runs on past the column this page is given, as the first does.\n"
+    FIRST_FILLED = "The first paragraph of the page runs on past the column this page is given,\nand it stays so.\n"
+    WARNING = "format: a named file is filled whole"
+
+    def setUp(self):
+        self.repo = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo)
+        self.page = self.repo / "page.md"
+        self.page.write_text(self.FIRST + "\n" + self.SECOND, encoding="utf-8")
+        (self.repo / "notes.txt").write_text(self.FIRST, encoding="utf-8")
+        for arguments in (["init", "-q", "-b", "main"], ["config", "user.name", "Ada Example"],
+                          ["config", "user.email", "ada@example.org"], ["add", "."], ["commit", "-q", "-m", "base"]):
+            subprocess.run(["git", "-C", str(self.repo), *arguments], check=True, capture_output=True)
+
+    def run_format(self, *arguments: str, stderr: int = subprocess.PIPE):
+        return subprocess.run(["bash", str(FORMATTERS / "format.sh"), "--checker", str(CHECKER_STUB), *arguments],
+                              cwd=self.repo, stdout=subprocess.PIPE, stderr=stderr, text=True)
+
+    def test_a_named_file_is_filled_whole_after_a_warning(self):
+        (self.repo / "index.md").write_text("<!-- prose-check: ignore-file -->\n\n" + self.FIRST, encoding="utf-8")
+        (self.repo / "second.md").write_text(self.FIRST, encoding="utf-8")
+        completed = self.run_format("index.md", "page.md", "second.md", stderr=subprocess.STDOUT)
+        self.assertEqual(completed.returncode, 0, completed.stdout)
+        self.assertEqual(completed.stdout.count(self.WARNING), 1, completed.stdout)
+        self.assertLess(completed.stdout.index("skipped index.md (generated)"), completed.stdout.index(self.WARNING))
+        self.assertLess(completed.stdout.index(self.WARNING), completed.stdout.index("page.md: 2 block(s) filled"))
+        self.assertIn(self.FIRST_FILLED, self.page.read_text(encoding="utf-8"))
+
+    def test_a_run_that_fills_no_named_file_does_not_warn(self):
+        (self.repo / "index.md").write_text("<!-- prose-check: ignore-file -->\n\n" + self.FIRST, encoding="utf-8")
+        for name in ("notes.txt", "index.md", "missing.md"):
+            with self.subTest(name):
+                completed = self.run_format(name)
+                self.assertEqual((completed.returncode, completed.stderr), (0, ""), completed.stdout)
+                self.assertIn(f"skipped {name}", completed.stdout)
+
+    def test_with_no_file_named_the_paragraph_a_diff_added_is_filled(self):
+        self.page.write_text(self.FIRST + "\n" + self.SECOND + "\n" + self.FIRST, encoding="utf-8")
+        completed = self.run_format()
+        self.assertEqual(completed.stderr, "")
+        self.assertEqual(self.page.read_text(encoding="utf-8"),
+                         self.FIRST + "\n" + self.SECOND + "\n" + self.FIRST_FILLED)
+
+
 class AlignTables(unittest.TestCase):
     TABLE = "# A | B\n# --+--\n"
     ALIGNED = "# A | B\n# --+---\n"

@@ -20,8 +20,8 @@
 #
 # Scope: with no file, the paragraphs a diff touched -- `git diff -U0 HEAD` over the working tree and the index, each
 # filler filling only a block meeting an added line -- so the diff it produces is bounded by what was edited. `--files`
-# widens that to the whole of each changed file, `--all` to every tracked file after a warning, and a named file is
-# filled whole. The tree formatted is the repository of the current directory.
+# widens that to the whole of each changed file, `--all` to every tracked file, and a named file is filled whole,
+# the last two after a warning. The tree formatted is the repository of the current directory.
 #
 # What it formats is the scope: each `--scope` names a path pattern the repository owns, matched against the path
 # from the repository root with `*` crossing a `/`, and with none given the scope is a page (`*.md`) and a source file's
@@ -90,7 +90,7 @@ added_ranges() {
 }
 
 main() {
-    local tools checker="" root scope=touched status=0 outside=0 f rel r header column kind
+    local tools checker="" root scope=touched status=0 outside=0 warned=0 f rel r header column kind
     local -a width=() named=() files=() tracked=() changed=() untracked=() present=()
     local -a documents=() sources=() headers=() lines=()
     tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -175,6 +175,14 @@ main() {
     # ── Dispatch: the checker names the column and the kind, the filler for the kind fills ─────
     # A file a filler refused is counted in the exit status and kept out of the closing report, which measures only
     # what was read whole.
+
+    # warn_named_files: the warning, once and before the first filler runs, so a run whose named files are all skipped
+    # does not print it.
+    warn_named_files() {
+        (( ${#named[@]} && ! warned )) || return 0
+        warned=1
+        printf 'format: a named file is filled whole, not only the paragraphs a diff touched; review the diff\n' >&2
+    }
     for f in "${files[@]}"; do
         header=()
         is_config_header "${f}" && header=(--config-header)
@@ -183,12 +191,14 @@ main() {
         [[ -n "${ranges[${f}]:-}" ]] && lines=(--lines "${ranges[${f}]}")
         case "${kind:-missing}" in
             document)
+                warn_named_files
                 if python3 "${tools}/fill-markdown.py" --checker "${checker}" --width "${column}" "${lines[@]}" -- "${f}"; then
                     documents+=("${f}")
                 else
                     status=1
                 fi ;;
             source|header)
+                warn_named_files
                 # Emacs reports each file on stderr; a filler that could not run, or a file it refused, is reported
                 # there too.
                 if bash "${tools}/fill-comments.sh" --width "${column}" "${lines[@]}" -- "${f}"; then
