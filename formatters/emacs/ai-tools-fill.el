@@ -3,8 +3,8 @@
 ;;
 ;; The formatter for the wrap rule the writing standard states: a comment is read as written, so
 ;; each file kind wraps at its own column, and no comment line ends on an article, a conjunction,
-;; a preposition, or a wh-word. Where a line BREAKS is this file's rule alone -- `prose-check.py'
-;; measures the width and does not read where a line ends. The column is `fill-column', which
+;; a preposition, or a wh-word. The words are this file's list, and `prose-check.py' reads it
+;; to report a line a fill left that way. The column is `fill-column', which
 ;; `.dir-locals.el' at the repository root sets per mode. Emacs's paragraph filler already knows
 ;; every language's comment syntax, so the rule is a `fill-nobreak-predicate' hook.
 ;;
@@ -47,7 +47,8 @@
     "along" "across" "around" "near" "off" "out" "up" "down" "via" "per" "as"
     "what" "which" "who" "whom" "whose" "that" "when" "where" "why" "how")
   "The words a line does not end on: they tie to the word after them.
-`formatters/fill-markdown.py' reads this list at run time, so the two formatters share it.")
+`formatters/fill-markdown.py' reads this list at run time, so the two formatters share it,
+and `formatters/format.sh' names this file to the checker.")
 
 (defun ai-tools-no-break-after-tie ()
   "Non-nil when the word before point is a tie word, so the filler does not break here.
