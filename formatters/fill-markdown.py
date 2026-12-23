@@ -310,7 +310,7 @@ def runs(source: list[str]) -> Iterator[tuple[int, int, str, str, list[str]]]:
                 end = quote_end(source, index + 1, prefix)
                 yield index, end, prefix, prefix, [QUOTE.match(l).group(2) for l in source[index:end]]
                 index = end
-        elif ITEM.match(line) and IGNORE_MARKER not in line:
+        elif ITEM.match(line) and IGNORE_MARKER not in line and not HARD_BREAK.search(line):
             indent, marker, rest = ITEM.match(line).groups()
             end = run_end(source, index + 1)
             yield index, end, indent + marker, indent + " " * len(marker), [rest, *source[index + 1:end]]

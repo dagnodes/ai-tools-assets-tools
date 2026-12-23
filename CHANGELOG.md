@@ -42,7 +42,8 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
   on a page. A fill that joined two lines put one space between them, so two
   spaces after a sentence could make a second run move the line ends
   of the first. A code span, a table's row and the gap before a contract's `--`
-  keep their spaces. The first fill of a file by this version changes
+  keep their spaces, and so does a comment that holds a quotation mark, since
+  it may show a command. The first fill of a file by this version changes
   the spacing together with the line ends.
 - **`M-q` fills a `#` or `//` comment as a batch run does**, in an Emacs
   that loads `formatters/emacs/ai-tools-fill.el`, and leaves the lines a batch
@@ -92,6 +93,14 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 - **A command under a fence marker stays as written in a source comment,
   where a space stands before the language.** The fill took the marker for text
   and joined the command to it.
+- **A line of code that begins with `//` or `#` is not filled as a comment.**
+  `formatters/fill-comments.sh` read either marker as a comment in every
+  language, so it joined two lines of a Python expression that begin
+  with the operator `//` and deleted the second operator. In a language that
+  comments with one of the two, a line that begins with the other stays
+  as written.
+- **A list item whose first line ends in two spaces keeps that line break
+  on a page.** `formatters/fill-markdown.py` joined the next line to it.
 - **A list item with a `prose-check: ignore` marker stays as written on a page**, as any other line with one does. A fill
   could move the marker off the line it excuses.
 
