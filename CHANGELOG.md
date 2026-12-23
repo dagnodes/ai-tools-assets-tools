@@ -7,6 +7,103 @@ a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-23
+
+### Added
+
+- **`format.sh` warns before it fills a named file whole.** A file named
+  on the command line has every paragraph filled, where a run with no file
+  named fills the paragraphs a diff touched. The run says so before it writes
+  the first of them.
+- **`format.sh` reports a paragraph line that ends on a tie word.** A fill
+  carries an article, a conjunction or a preposition to the next line,
+  except in a paragraph it leaves as written. Such a line is reported with its
+  place beside the over-width lines, the result line counts it, and a run
+  that leaves one exits 1. Reword the sentence.
+
+### Changed
+
+- **A fill keeps negations and limits with the words they affect.** A search
+  that prints one line shows `does not follow a link` where it showed
+  `follow a link`. The tie words gain `not`, `no`, `never`, `cannot`,
+  `neither`, `without`, `except`, `unless`, `until`, `if`, `only`, `than`
+  and `whether`. A contraction in `n't` is one as well, and so is a tie word
+  in emphasis, in quotation marks or after an opening parenthesis. A line
+  does not break between an auxiliary verb, such as `is`, `can` or `must`,
+  and the `not`, `no`, `never`, `neither` or `only` after it,
+  nor between `need` and `not`. Where the verb, its negation and the word
+  or code span after them do not fit on one line, the line ends on the verb.
+  The checker reports a line that ends on a word of the list. It
+  does not yet report a contraction, a word in emphasis or after a parenthesis,
+  or a verb left before its negation; the next fill moves each. The first fill
+  of a file by this version moves the line ends an earlier one left there,
+  so expect a larger diff from it once.
+- **A fill leaves one space after a sentence in a source comment**, as it does
+  on a page. A fill that joined two lines put one space between them, so two
+  spaces after a sentence could make a second run move the line ends
+  of the first. A code span, a table's row and the gap before a contract's `--`
+  keep their spaces, and so does a comment that holds a quotation mark, since
+  it may show a command. The first fill of a file by this version changes
+  the spacing together with the line ends.
+- **`M-q` fills a `#` or `//` comment as a batch run does**, in an Emacs
+  that loads `formatters/emacs/ai-tools-fill.el`, and leaves the lines a batch
+  run leaves, such as a contract or an example. Before, it joined them
+  to the paragraph beside them. Other text is filled by Emacs's own rules,
+  and no line of it ends on a tie word or inside a code span.
+- **A run of `format.sh` with no file named answers for the edit.** Its closing
+  check reports what each file holds beyond `HEAD`, so an over-width line
+  in a paragraph the run did not fill no longer decides the exit status.
+  A named file, `--files` and `--all` are read whole, as is a config header.
+- **`format.sh` needs the checker of the asset set `core` 0.5.0 or later.**
+  The checker reads the tie words through `--tie-list`, which that release
+  adds. With an older checker the run prints the checker's error and exits 1
+  before it writes a file.
+
+### Fixed
+
+- **A tie word is not left on a line of its own.** Where the word opened a line
+  and the code span or link after it did not fit beside it,
+  `formatters/fill-markdown.py` ended the line on the word. The two now share
+  a line that runs over the column, as the comment filler writes them.
+  On a page the checker does not measure a line of two units, so the run
+  exits 0. It reports the line in a source comment, under a quote mark
+  and after a list marker. Reword that sentence.
+- **A comment paragraph a code span crosses into is left as written.** A doc
+  comment's contract line that holds a column (`name <args>  -- text`) stays
+  as it is through a fill. Where a code span opened on that line and closed
+  on the next, the fill of the lines after it took the prose between two later
+  spans for a span and left it on one line, hundreds of columns wide.
+  `formatters/fill-comments.sh` leaves such a paragraph unchanged and reports
+  the line the span opens on; with the span written on one line, the paragraph
+  fills.
+- **A code span on a page keeps its spaces and tabs.** A fill
+  by `formatters/fill-markdown.py` turned a run of spaces inside an inline code
+  span into one space, which changed the literal the span holds. Outside a span
+  a run of spaces still becomes one.
+- **A fill does not turn a dash into a heading, or the text of a page
+  into another block.** Where a `--` stood before a code span too wide for its
+  line, `formatters/fill-markdown.py` could leave it on a line of its own,
+  which Markdown reads as the underline of a heading. The dash stays
+  on the line of the text beside it. A line no longer begins with `[name]:`,
+  `<?` or `<!` either, which Markdown reads as a link's definition or as HTML,
+  and a paragraph's first line no longer shrinks to a `---` or a `[!NOTE]`
+  alone.
+- **A code span that holds a backtick stays whole in a source comment**,
+  where it opens on two. `formatters/fill-comments.sh` could break inside it.
+- **A command under a fence marker stays as written in a source comment,
+  where a space stands before the language.** The fill took the marker for text
+  and joined the command to it.
+- **A line of code that begins with `//` or `#` is not filled as a comment.**
+  `formatters/fill-comments.sh` read either marker as a comment in every
+  language, so it joined two lines of a Python expression that begin
+  with the operator `//` and deleted the second operator. In a language that
+  comments with one of the two, a line that begins with the other stays
+  as written.
+- **A list item whose first line ends in two spaces keeps that line break
+  on a page.** `formatters/fill-markdown.py` joined the next line to it.
+- **A list item with a `prose-check: ignore` marker stays as written on a page**, as any other line with one does. A fill
+  could move the marker off the line it excuses.
+
 ## [1.7.0] - 2026-12-03
 
 ### Changed

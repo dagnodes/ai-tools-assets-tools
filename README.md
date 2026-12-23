@@ -16,7 +16,7 @@ a set follows, the validator that applies it, the scaffolding and build
 commands, and the GitHub workflows that run them.
 
 **Status.** Format 1, the commands, the fixtures, the workflows and the signed
-set release are released as `v1.7.0`, which `v1` names. A publisher calls
+set release are released as `v1.8.0`, which `v1` names. A publisher calls
 the workflows at `v1` or at a commit, and runs the tools from the RPM
 `ai-tools-assets-tools` or from a checkout. A host holds that RPM
 at an installed version with dnf's `versionlock` plugin.
@@ -65,12 +65,15 @@ major and a new `format`.
 ## Formatters
 
 The formatters under `formatters/` reflow a repository's prose at the column
-the `prose-check.py` checker of the `ai-tools-technical-docs` skill names,
+the `prose-check.py` checker of the `ai-tools-technical-writing` skill names,
 and take that checker as `--checker <path>`:
 
 ```bash
 bash ../ai-tools-assets-tools/formatters/format.sh --checker <prose-check.py>
 ```
+
+The checker is the one of the asset set `core` 0.5.0 or later, which reads
+the words a line may not end on from the comment filler's list.
 
 ## Community
 
