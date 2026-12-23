@@ -9,7 +9,7 @@
 ;; `ai-tools-fill--line-ends' chooses the breaks of a paragraph, and keeps an auxiliary verb with its
 ;; negation where the two fit on a line with the word after them.
 ;;
-;; Interactive use: load this file, then `M-q' on a comment block, which fills it as a batch run does.
+;; Interactive use: load this file, then `M-q' on a comment block, which fills it as a batch run does
 ;; and leaves what one leaves. Any other text, such as a Lisp comment, Emacs fills by its own rules,
 ;; with a hook that keeps a line from ending on a tie word or inside a code span. Batch use over whole files:
 ;; `bash formatters/fill-comments.sh <file>...', which calls `ai-tools-fill-comments-file'.
@@ -21,7 +21,8 @@
 ;; states, and that tool puts such a table in order -- or a ` -- ' column from a line that opens
 ;; a sentence),
 ;; a line inside a string, inside a CDATA or `<pre>' region, or inside a fenced block the comment
-;; carries (the commands a header shows), and every line `ai-tools-fill--skip-line-p' names.
+;; carries (the commands a header shows), a line whose `#' or `//' is code in the file's language,
+;; and every line `ai-tools-fill--skip-line-p' names.
 ;; A docstring is not a comment and is not read.
 ;;
 ;; A paragraph a code span crosses into or out of is left as well, and reported: the span opens on
@@ -242,6 +243,26 @@ that text rather than to this file, and filling it rewrites what the file emits.
 `syntax-ppss' searches, so the caller's `looking-at' match is saved around it."
   (save-match-data (nth 3 (syntax-ppss (line-beginning-position)))))
 
+(defun ai-tools-fill--opens-comment-p (marker)
+  "Non-nil when MARKER, `#' or `//', opens a comment by the syntax table of the buffer's mode.
+`comment-start' does not answer this: it names one marker, which is `/* ' in C."
+  (let ((table (syntax-table)))
+    (with-temp-buffer
+      (set-syntax-table table)
+      (insert marker " ")
+      (nth 4 (parse-partial-sexp (point-min) (point-max))))))
+
+(defun ai-tools-fill--in-code-p ()
+  "Non-nil when the `#' or `//' the line at point starts with is code: the language comments with the other.
+A line of Python may start with the operator `//', and one of C with a `#' of the preprocessor. Where the
+mode knows neither marker, as for a script in a page of HTML or a file of a kind Emacs does not know,
+each one is taken for a comment."
+  (save-match-data
+    (and (looking-at "[ \t]*\\(#\\|//\\)")
+         (let ((marker (match-string-no-properties 1)))
+           (and (not (ai-tools-fill--opens-comment-p marker))
+                (ai-tools-fill--opens-comment-p (if (equal marker "#") "//" "#")))))))
+
 (defun ai-tools-fill--range-markers (ranges)
   "RANGES, a list of (FIRST . LAST) line-number pairs, as (START . END) marker pairs.
 Filling a paragraph shortens the buffer, so a line number read after the first fill names a line
@@ -264,19 +285,17 @@ RANGES is the marker list `ai-tools-fill--range-markers' builds; nil means every
                                      (> (marker-position (cdr range)) beg)))
                 ranges)))
 
-(defun ai-tools-fill--span-crossing-run (beg end prefix)
-  "The lines (OPENS . CLOSES) of a code span that crosses BEG or END, or nil.
-BEG and END bound a run of comment lines under PREFIX. The spans are paired from the start of the
-comment block the run stands in, which ends at a blank comment line, a fence marker, or a line
-under another prefix, so a line the filler keeps is read with the run beside it."
+(defun ai-tools-fill--block-around (beg end prefix)
+  "The comment block a run of lines under PREFIX from BEG to END stands in, as (START . END).
+It ends at a blank comment line, a fence marker, or a line under another prefix. A line the filler
+keeps is read in it with the run beside it, so where the lines break does not change what is read."
   (save-match-data
     (save-excursion
       (let* ((neighbour-re (concat "^" (regexp-quote prefix) "[ \t]*[^ \t\n]"))
              (in-block-p (lambda () (and (looking-at neighbour-re)
                                          (not (looking-at ai-tools-fill--comment-fence)))))
              (block-start beg)
-             (block-end end)
-             (crossing nil))
+             (block-end end))
         (goto-char beg)
         (while (and (zerop (forward-line -1)) (funcall in-block-p))
           (setq block-start (point)))
@@ -284,8 +303,17 @@ under another prefix, so a line the filler keeps is read with the run beside it.
         (while (and (not (eobp)) (funcall in-block-p))
           (forward-line 1)
           (setq block-end (point)))
-        (goto-char block-start)
-        (while (and (not crossing) (re-search-forward ai-tools-fill--code-span block-end t))
+        (cons block-start block-end)))))
+
+(defun ai-tools-fill--span-crossing-run (beg end prefix)
+  "The lines (OPENS . CLOSES) of a code span that crosses BEG or END, or nil.
+BEG and END bound a run of comment lines under PREFIX."
+  (save-match-data
+    (save-excursion
+      (let ((block (ai-tools-fill--block-around beg end prefix))
+            (crossing nil))
+        (goto-char (car block))
+        (while (and (not crossing) (re-search-forward ai-tools-fill--code-span (cdr block) t))
           (let ((opens (match-beginning 0))
                 (closes (match-end 0)))
             (when (or (< opens beg closes) (< opens end closes))
@@ -395,20 +423,33 @@ A column is a character, as the checker counts it."
       (skip-chars-forward " \t")
       (point))))
 
+(defconst ai-tools-fill--contraction-mark "[[:alpha:]]'\\(?:s\\|t\\|re\\|ve\\|ll\\|d\\|m\\|ing\\|ed\\)\\b"
+  "The apostrophe of a word such as `it's', `don't' or `exec'ing', which is no quotation mark.")
+
+(defun ai-tools-fill--quotes-p (beg end)
+  "Non-nil when the text between BEG and END holds a quotation mark, single or double."
+  (string-match-p "[\"']" (replace-regexp-in-string ai-tools-fill--contraction-mark ""
+                                                    (buffer-substring-no-properties beg end))))
+
 (defun ai-tools-fill--single-sentence-spaces (beg)
   "Leave one space after each sentence between BEG and the end of its line.
 A fill puts one space where it joins two lines, so a second one would give the next fill another
 text to break. The gap after a contract's `<args>...' and the one before its `--' separate columns
-and stay, as do the spaces in a code span."
-  (let ((next nil))
-    (dolist (unit (nreverse (ai-tools-fill--units beg (line-end-position))))
-      (let ((word (buffer-substring-no-properties (nth 3 unit) (nth 1 unit))))
-        (when (and next
-                   (string-match-p "[.!?]\\'" word)
-                   (not (string-match-p "\\.\\.\\'" word))
-                   (string-match-p "[[:alnum:]]" (buffer-substring-no-properties (car next) (nth 1 next))))
-          (delete-region (1+ (nth 1 unit)) (car next))))
-      (setq next unit))))
+and stay, as do the spaces in a code span. A comment block that holds a quotation mark keeps every
+gap: the text may be a command, whose argument the mark delimits by the rules of a shell."
+  (let* ((next nil)
+         (start (line-beginning-position))
+         (prefix (nth 0 (save-excursion (goto-char start) (ai-tools-fill--table-line))))
+         (block (ai-tools-fill--block-around start (line-beginning-position 2) prefix)))
+    (unless (ai-tools-fill--quotes-p (car block) (cdr block))
+      (dolist (unit (nreverse (ai-tools-fill--units beg (line-end-position))))
+        (let ((word (buffer-substring-no-properties (nth 3 unit) (nth 1 unit))))
+          (when (and next
+                     (string-match-p "[.!?]\\'" word)
+                     (not (string-match-p "\\.\\.\\'" word))
+                     (string-match-p "[[:alnum:]]" (buffer-substring-no-properties (car next) (nth 1 next))))
+            (delete-region (1+ (nth 1 unit)) (car next))))
+        (setq next unit)))))
 
 (defun ai-tools-fill--break-line ()
   "Break the paragraph on the line at point into lines, each after the first with the `fill-prefix'.
@@ -638,6 +679,7 @@ prefix of every line after the first."
     (while (not (eobp))
       (let ((first (ai-tools-fill--table-line)))
         (if (and first (nth 3 first)
+                 (not (ai-tools-fill--in-code-p))
                  (not (ai-tools-fill--in-string-p))
                  (not (ai-tools-fill--in-verbatim-p))
                  (not (ai-tools-fill--in-comment-fence-p)))
@@ -703,6 +745,7 @@ by rules of their own."
       (while (not (eobp))
         (if (and (looking-at ai-tools-fill--prose-line)
                  (not (ai-tools-fill--skip-line-p))
+                 (not (ai-tools-fill--in-code-p))
                  (not (ai-tools-fill--in-string-p))
                  (not (ai-tools-fill--in-verbatim-p))
                  (not (ai-tools-fill--in-comment-fence-p)))
@@ -798,16 +841,19 @@ across a line the filler keeps; the paragraph is left as written until the span 
 
 (defun ai-tools-fill-comment-at-point (&optional _justify region)
   "Do for the comment line at point what a batch run does; nil where Emacs is to fill the text.
-That is a marked REGION, and any line that is not a `#' or `//' comment of the buffer's language.
-A comment a batch run leaves as written stays, with a message: Emacs would join it to the paragraph
-beside it, or to the code after it where it reads the comment as part of a string. A hook on Emacs's
+That is a marked REGION, any line that does not start with `#' or `//', and any line of a language
+that comments with neither.
+A line a batch run leaves as written stays, with a message: Emacs would join a comment to the paragraph
+beside it, or to the code after it where it reads the comment as part of a string, and a line of code
+or of a heredoc that starts with the other marker to the lines around it. A hook on Emacs's
 own fill cannot choose the breaks either, since Emacs does not offer it each one: it passes over
 the end of a sentence that one space follows."
   (when (and (not (and region transient-mark-mode mark-active))
-             (string-match-p "\\`\\(?:#\\|//\\)" (or comment-start ""))
              (save-excursion
                (beginning-of-line)
-               (looking-at-p "[ \t]*\\(?:#\\|//\\)")))
+               (and (looking-at "[ \t]*\\(#\\|//\\)")
+                    (or (string-match-p "\\`\\(?:#\\|//\\)" (or comment-start ""))
+                        (ai-tools-fill--opens-comment-p (match-string-no-properties 1))))))
     (let ((line (line-number-at-pos)))
       (when (zerop (ai-tools-fill-comments (list (cons line line))))
         (message "This comment line is one the filler leaves as written")))

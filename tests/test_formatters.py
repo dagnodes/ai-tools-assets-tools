@@ -175,6 +175,7 @@ class FillComments(unittest.TestCase):
     and the shapes it must leave as written beside them. Each fill is run a second time, which must leave the file as
     the first left it."""
 
+    LONG_WORD = "a_first_word_so_long_that_it_stands_on_a_line_of_its_own_here_too"
     CASES = {
         "hanging paragraph": (
             "# conf_warn [code] <message...> : this library's one report, on stderr. A leading code goes\n"
@@ -293,6 +294,42 @@ class FillComments(unittest.TestCase):
             "# See the span `a.  b` in the text. The first of them is not the last\n"
             "# one here. say_it [loud] <word...> : the words. A loud one goes\n"
             "# in capital letters.\n"),
+        "two spaces in a comment that holds a quotation mark": (
+            "x=1\n".join(f"# {line}\n" for line in (
+                "echo \"x.  y\" z.  Then more.",
+                "echo \"$(echo \"x.  y\")\"",
+                "echo \"\\\"x.  y\\\"\"",
+                "echo $'x.  \\'y.  z'",
+                "git log -S'x.  y'",
+                "git log -S'.  This'",
+                "grep -Fe'T.  Jones' names",
+                "echo 'it'\\''s x.  y'",
+                "Print `\"` before \"x.  y\" and `\"` after it.",
+                "x.  y' closes here, and it's read.  The rest stays.")),
+            None),
+        "two spaces in a comment with a quotation mark, which is broken": (
+            "# say : Usage:\n"
+            "#   echo \"x.  y\"\n"
+            "x=1\n"
+            "# echo \"The process has finished.  Read the full report about all new warnings.\"\n"
+            "x=1\n"
+            "# '%s b.  c d' e.  Then more.\n"
+            "x=1\n"
+            "# '%s b.  c d %s'\n" % (LONG_WORD, LONG_WORD, LONG_WORD),
+            "# say : Usage: echo \"x.  y\"\n"
+            "x=1\n"
+            "# echo \"The process has finished.  Read the full report about all new\n"
+            "# warnings.\"\n"
+            "x=1\n"
+            "# '%s\n"
+            "# b.  c d' e.  Then more.\n"
+            "x=1\n"
+            "# '%s\n"
+            "# b.  c d\n"
+            "# %s'\n" % (LONG_WORD, LONG_WORD, LONG_WORD)),
+        "an apostrophe, which is no quotation mark": (
+            "# It's one.  They're two.  Don't.  Run by exec'ing it.  End.\n",
+            "# It's one. They're two. Don't. Run by exec'ing it. End.\n"),
         "the gap after the arguments of a contract": (
             "# run_each <name>...  -- run the command over each of the names it is given.  The first\n"
             "# failure ends it.\n"
@@ -437,10 +474,10 @@ class FillComments(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         return completed.stderr
 
-    def scratch_file(self, text: str) -> pathlib.Path:
+    def scratch_file(self, text: str, name: str = "case.sh") -> pathlib.Path:
         scratch = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, scratch)
-        path = scratch / "case.sh"
+        path = scratch / name
         path.write_text(text, encoding="utf-8")
         return path
 
@@ -503,6 +540,34 @@ class FillComments(unittest.TestCase):
                 path = self.scratch_file(given)
                 self.assertNotIn("a code span opens here", self.fill(path))
                 self.assertEqual(path.read_text(encoding="utf-8"), expected)
+
+    def test_a_marker_that_is_code_in_the_language_is_left(self):
+        """Each file holds lines that begin with the other languages' marker, in each shape the filler fills, and
+        a comment of its own. A file whose kind knows neither marker by its syntax takes both."""
+        comment = "The names in the file are read in the order of the page, and each of them once.\n"
+        filled = ("The names in the file are read in the order of the page, and each\n", "of them once.\n")
+        division = ("n = (8\n"
+                    "     // 2 ** 2\n"
+                    "     // 2 ** 1)\n"
+                    "m = (8\n"
+                    "     // one_name_of_a_long_operand  + another_name_of_a_long_operand + one_more\n"
+                    "     // two  + 1)\n")
+        directives = ("# define FIRST 1\n"
+                      "# define SECOND 2\n"
+                      "# define THIRD_NAME_THAT_IS_LONG   the_value_of_the_third_name + one_more_value\n"
+                      "# define FOURTH   4\n")
+        for name, code, marker in (("a.py", division, "#"), ("a.c", directives, "//"), ("a.cc", directives, "//")):
+            with self.subTest(name):
+                path = self.scratch_file(f"{code}{marker} {comment}", name)
+                self.fill(path)
+                expected = code + "".join(f"{marker} {line}" for line in filled)
+                self.assertEqual(path.read_text(encoding="utf-8"), expected)
+        for name in ("a.unknown", "a.html", "a.org", "a.sql"):
+            with self.subTest(name):
+                path = self.scratch_file(f"# {comment}\n// {comment}", name)
+                self.fill(path)
+                self.assertEqual(path.read_text(encoding="utf-8"),
+                                 "\n".join("".join(f"{marker} {line}" for line in filled) for marker in ("#", "//")))
 
     def test_each_shape(self):
         scratch = pathlib.Path(tempfile.mkdtemp())
@@ -844,6 +909,19 @@ class PhraseBreaks(unittest.TestCase):
         self.assertEqual(filler.reflow(item, 30, rules)[0],
                          [item[0], "  The rest of the item is", "  filled on its own."])
 
+    def test_a_line_break_that_two_spaces_make_stays(self):
+        """Such a line stays as written, a list item's first line included, and the lines after it are filled."""
+        filler = load("fill-markdown.py")
+        rules = filler.read_rules(CHECKER_STUB)
+        rest = "The rest of the text is filled on its own."
+        for first, cont in (("", ""), ("- ", "  "), ("1. ", "   "), ("  * ", "    "), ("> ", "> ")):
+            with self.subTest(first):
+                page = [f"{first}**A label**  ", cont + rest]
+                expected = [page[0], f"{cont}The rest of the text", f"{cont}is filled on its own."]
+                self.assertEqual(filler.reflow(page, len(cont) + 22, rules)[0], expected)
+                again, _ = filler.reflow(expected, len(cont) + 22, rules)
+                self.assertEqual(again, expected, "a second fill changed it")
+
     def test_a_line_end_that_keeps_the_text_from_being_a_block_stays(self):
         """Joined, the two lines of each would be the definition of a link."""
         filler = load("fill-markdown.py")
@@ -932,6 +1010,21 @@ class PhraseBreaks(unittest.TestCase):
         given = "# The names in it.\n# args:  the names\n"
         self.assertEqual(self.filled_by_hand("names.sh", given, 60, 2, 5), given)
         self.assertNotEqual(self.filled_by_hand("names.txt", given, 60, 2, 5), given)
+
+    @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
+    def test_by_hand_the_language_decides_which_marker_opens_a_comment(self):
+        """A line of code or data that starts with the other marker stays: Emacs would join it to the lines around it.
+        C reads `//` as a comment, although the comment Emacs inserts there is a `/*`."""
+        for name, given, line in (("code.py", "n = (8\n     // 2 ** 2\n     // 2 ** 1)\n", 2),
+                                  ("beside.py", "n = (8  # bytes\n     // 2)\n", 2),
+                                  ("string.py", 's = """\n// x\n"""\n', 2),
+                                  ("heredoc.sh", "cat <<EOF\n// x\nEOF\necho ok\n", 2)):
+            with self.subTest(name):
+                self.assertEqual(self.filled_by_hand(name, given, 79, line, 5), given)
+        contract = "// The names in it.\n// args:  the names\n"
+        self.assertEqual(self.filled_by_hand("contract.c", contract, 79, 2, 5), contract)
+        self.assertEqual(self.filled_by_hand("comment.c", "// One is here.  Two is not.\n", 79, 1, 5),
+                         "// One is here. Two is not.\n")
 
     @unittest.skipUnless(shutil.which("emacs"), "emacs is not installed")
     def test_filling_a_marked_region_by_hand_is_left_to_the_editor(self):
